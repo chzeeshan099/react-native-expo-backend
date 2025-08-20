@@ -48,7 +48,7 @@ export const signUp = async (req, res, next) => {
         return res.status(201).json({ message: Messages?.USER_REGISTERED_MESSAGE, token: verificationToken, success: true });
 
     } catch (error) {
-        console.error(error);
+        console.error(error,'signup_error');
         return next(apiError?.internal(error.message || Messages?.SERVER_ERROR_MESSAGE, 'signUp'));
     }
 };
