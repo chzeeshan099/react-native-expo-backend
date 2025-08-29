@@ -13,11 +13,6 @@ app.use(express.json());
 // ✅ Routes
 app.use('/api/auth', authRoutes);
 
-// History route
-app.use('/api/history', historyRoutes);
-// user route
-app.use('/api/user', userRoutes);
-
 
 // ✅ Global error handler — always LAST
 app.use((err, req, res, next) => {

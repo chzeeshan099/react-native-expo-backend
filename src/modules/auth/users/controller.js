@@ -8,7 +8,133 @@ import { validateSignUpInputs, validateLoginInputs, validateForgotPasswordInputs
 import { apiError } from '../../../utils/apiErrorHandler.js'
 import { sendVerificationEmail } from '../../../utils/sendVerificationEmail.js';
 import { validateRequest } from '../../../middleware/validateRequest.js';
+import { randomBytes } from "crypto";
+import { ethers } from "ethers";
 dotenv.config();
+
+// Generate nonce (step 1)
+export const getNonce = async (req, res) => {
+    try {
+        const walletAddress = req.query.walletAddress;
+        console.log(req.query.walletAddress, 'req.query11');
+        console.log(walletAddress, 'walletAddress11');
+        if (!walletAddress) return res.status(400).json({ message: "Wallet address required" });
+
+        let user = await User.findOne({ walletAddress });
+        if (!user) {
+            user = new User({
+                walletAddress,
+                nonce: randomBytes(16).toString("hex"),
+            });
+        } else {
+            user.nonce = randomBytes(16).toString("hex"); // update nonce
+        }
+
+        await user.save();
+        res.json({ nonce: user.nonce });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+};
+// Verify signature & login (step 2)
+export const verifySignature = async (req, res) => {
+    try {
+        console.log(req.body, 'req.body12');
+        const { walletAddress, signature } = req.body;
+        console.log(walletAddress, 'walletAddress12');
+        console.log(signature, 'signature12');
+        if (!walletAddress || !signature) {
+            return res.status(400).json({ message: "Wallet & signature required" });
+        }
+
+        const user = await User.findOne({ walletAddress });
+        if (!user) return res.status(404).json({ message: "User not found" });
+
+        // Original message
+        const message = `Login with wallet. Nonce: ${user.nonce}`;
+
+        // Recover signer
+        const recoveredAddress = ethers.verifyMessage(message, signature);
+        console.log(recoveredAddress, 'recoveredAddress12');
+        if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+            return res.status(401).json({ message: "Invalid signature" });
+        }
+
+        // ✅ Signature valid → issue JWT
+        const token = jwt.sign(
+            { walletAddress },
+            process.env.JWT_SECRET,
+            { expiresIn: "1h" }
+        );
+
+        // update nonce again (so same signature can’t be reused)
+        user.nonce = randomBytes(16).toString("hex");
+        await user.save();
+        console.log(token, 'token12');
+        return res.status(200).json({ token: token });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+};
+// Example protected route
+export const getProfile = async (req, res) => {
+    try {
+        res.json({ message: "Protected route access granted!", user: req.user });
+    } catch (err) {
+        res.status(500).json({ message: "Server error" });
+    }
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // Sign Up Controller
 export const signUp = async (req, res, next) => {
@@ -48,7 +174,7 @@ export const signUp = async (req, res, next) => {
         return res.status(201).json({ message: Messages?.USER_REGISTERED_MESSAGE, token: verificationToken, success: true });
 
     } catch (error) {
-        console.error(error,'signup_error');
+        console.error(error, 'signup_error');
         return next(apiError?.internal(error.message || Messages?.SERVER_ERROR_MESSAGE, 'signUp'));
     }
 };

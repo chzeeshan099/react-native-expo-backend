@@ -1,37 +1,14 @@
 import mongoose from 'mongoose';
 
-const userSchema = new mongoose.Schema({
-  firstName: {
-    type: String,
-    required: true,
+const userSchema = new mongoose.Schema(
+  {
+    walletAddress: { type: String, unique: true, index: true, required: true },
+    referralCode: { type: String },
+    nonce: { type: String, required: true, }, // last issued nonce
+    email: { type: String, required: false },
   },
-  lastName: {
-    type: String,
-    required: true,
-  },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  password: {
-    type: String,
-    required: true,
-  },
-  verified: {
-    type: Boolean,
-    default: false,
-  },
-  verificationToken: {
-    type: String,
-  },
-  resetToken: {
-    type: String,
-  },
-  resetTokenExpiry: {
-    type: String,
-  },
-});
+  { timestamps: true }
+);
 
 const User = mongoose.model('User', userSchema);
 
