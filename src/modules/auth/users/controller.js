@@ -80,7 +80,7 @@ export const verifySignature = async (req, res) => {
 
         // ✅ generate & save referral link (agar pehle na ho)
         if (!user.referralLink) {
-            user.referralLink = `${process.env.FRONTEND_URL}/auth/login?ref=${user._id}`;
+            user.referralLink = `${process.env.FRONTEND_URL}/?ref=${user?._id}`;
         }
 
         // ✅ refresh nonce
