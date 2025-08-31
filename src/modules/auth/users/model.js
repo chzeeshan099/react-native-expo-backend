@@ -5,7 +5,8 @@ const userSchema = new mongoose.Schema(
     walletAddress: { type: String, unique: true, index: true, required: true },
     referralCode: { type: String },
     nonce: { type: String, required: true, }, // last issued nonce
-    email: { type: String, required: false },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, // jisne invite kiya
+    referralLink: String, // apna referral link
   },
   { timestamps: true }
 );

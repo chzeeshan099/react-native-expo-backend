@@ -2,6 +2,24 @@ import { randomBytes } from "crypto";
 import jwt from "jsonwebtoken";
 import { ethers } from "ethers";
 import User from "./model.js";
+// Recursive referral tree (15 levels max)
+async function getReferralTree(userId, level = 1, maxLevel = 15) {
+    if (level > maxLevel) return [];
+
+    const referrals = await User.find({ referredBy: userId });
+
+    const result = [];
+    for (let ref of referrals) {
+        const subTree = await getReferralTree(ref._id, level + 1, maxLevel);
+        result.push({
+            id: ref._id,
+            walletAddress: ref.walletAddress,
+            level,
+            children: subTree,
+        });
+    }
+    return result;
+}
 
 // ✅ Step 1: Get Nonce
 export const getNonce = async (req, res) => {
@@ -28,37 +46,56 @@ export const getNonce = async (req, res) => {
 // ✅ Step 2: Verify Signature
 export const verifySignature = async (req, res) => {
     try {
-        const { walletAddress, signature } = req.body;
+        const { walletAddress, signature, ref } = req.body;
         if (!walletAddress || !signature) {
-            return res
-                .status(400)
-                .json({ message: "Wallet & signature required" });
+            return res.status(400).json({ message: "Wallet & signature required" });
         }
 
-        const user = await User.findOne({ walletAddress });
-        if (!user) return res.status(404).json({ message: "User not found" });
+        let user = await User.findOne({ walletAddress });
 
-        // same message as signed by frontend
+        if (!user) {
+            // agar user pehli dafa login kare
+            user = new User({
+                walletAddress,
+                nonce: randomBytes(16).toString("hex"),
+                referredBy: ref || null, // jisne invite kiya
+            });
+        }
+
+        // ✅ same message as signed by frontend
         const message = `Login with wallet. Nonce: ${user.nonce}`;
 
-        // recover address
+        // ✅ recover address
         const recoveredAddress = ethers.verifyMessage(message, signature);
         if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
             return res.status(401).json({ message: "Invalid signature" });
         }
 
-        // ✅ success → issue JWT
+        // ✅ issue JWT
         const token = jwt.sign(
             { walletAddress },
             process.env.JWT_SECRET,
             { expiresIn: "1h" }
         );
 
-        // refresh nonce (to prevent replay attack)
+        // ✅ generate & save referral link (agar pehle na ho)
+        if (!user.referralLink) {
+            user.referralLink = `${process.env.FRONTEND_URL}/auth/login?ref=${user._id}`;
+        }
+
+        // ✅ refresh nonce
         user.nonce = randomBytes(16).toString("hex");
         await user.save();
 
-        return res.status(200).json({ token, message: "Login successful" });
+        // ✅ get 15-level referral tree
+        const referralTree = await getReferralTree(user._id);
+
+        return res.status(200).json({
+            token,
+            message: "Login successful",
+            referralLink: user.referralLink,
+            referralTree,
+        });
     } catch (err) {
         console.error("❌ verifySignature error:", err);
         return res.status(500).json({ message: "Server error" });
