@@ -86,7 +86,9 @@ export const verifySignature = async (req, res) => {
         // ✅ refresh nonce
         user.nonce = randomBytes(16).toString("hex");
         await user.save();
-
+        if (!user?.referralLink) {
+            user.referralLink = `${process.env.FRONTEND_URL}/signup?ref=${user._id}`
+        }
         // ✅ get 15-level referral tree
         const referralTree = await getReferralTree(user._id);
 
@@ -101,7 +103,41 @@ export const verifySignature = async (req, res) => {
         return res.status(500).json({ message: "Server error" });
     }
 };
+// Get referrals of a specific user at a specific level
+export const getReferralsAtLevel = async (req, res) => {
 
+    try {
+        const { userId, level } = req.body;
+        const targetLevel = parseInt(level);
+
+        if (targetLevel < 1 || targetLevel > 15) {
+            return res.status(400).json({ message: "Level must be between 1 and 15" });
+        }
+
+        // Start with the root user (Level 0)
+        let currentLevelUsers = [new mongoose.Types.ObjectId(userId)];
+        let result = [];
+
+        // Traverse until we reach the requested level
+        for (let i = 1; i <= targetLevel; i++) {
+            const users = await User.find({ parent: { $in: currentLevelUsers } });
+
+            if (i === targetLevel) {
+                result = users;
+                break;
+            }
+
+            // prepare next level
+            currentLevelUsers = users.map(u => u._id);
+            if (currentLevelUsers.length === 0) break; // no more children
+        }
+
+        res.json(result);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+};
 // ✅ Example Protected Route
 export const getProfile = async (req, res) => {
     try {

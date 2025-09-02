@@ -1,9 +1,10 @@
 import express from 'express';
-import { getNonce, verifySignature, getProfile } from './controller.js';
+import { getNonce, verifySignature, getProfile,getReferralsAtLevel } from './controller.js';
 const router = express.Router();
 router.get("/nonce", getNonce);
 router.post("/verify", verifySignature);
 router.get("/me", getProfile);
+router.post("/referrals-level", getReferralsAtLevel);
 
 
 
