@@ -24,15 +24,20 @@ async function getReferralTree(userId, level = 1, maxLevel = 15) {
 // ✅ Step 1: Get Nonce
 export const getNonce = async (req, res) => {
     try {
-        const { walletAddress } = req.query;
+        const { walletAddress, ref } = req.body;
         if (!walletAddress) {
             return res.status(400).json({ message: "Wallet address required" });
         }
 
-        // find user by wallet or create new one + update nonce in one line
+        // Prepare update fields
+        let updateFields = { nonce: randomBytes(16).toString("hex") };
+        if (ref) {
+            updateFields.referredBy = ref;
+        }
+
         const user = await User.findOneAndUpdate(
             { walletAddress },
-            { $set: { nonce: randomBytes(16).toString("hex") } },
+            { $set: updateFields },
             { upsert: true, new: true }
         );
 
@@ -46,20 +51,13 @@ export const getNonce = async (req, res) => {
 // ✅ Step 2: Verify Signature
 export const verifySignature = async (req, res) => {
     try {
-        const { walletAddress, signature, nonce, ref } = req.body;
+        const { walletAddress, signature, nonce } = req.body;
         if (!walletAddress || !signature) {
             return res.status(400).json({ message: "Wallet & signature required" });
         }
-        console.log(ref, 'refrefrefref')
         let user = await User.findOne({ walletAddress });
-
         if (!user) {
-            // agar user pehli dafa login kare
-            user = new User({
-                walletAddress,
-                nonce: randomBytes(16).toString("hex"),
-                referredBy: ref || null, // jisne invite kiya
-            });
+            return res.status(404).json({ message: "User not found. Please get nonce first." });
         }
 
         // ✅ same message as signed by frontend
@@ -110,7 +108,7 @@ export const getReferralsAtLevel = async (req, res) => {
     try {
         const { walletAddress, level } = req.body;
         const targetLevel = parseInt(level);
-
+        console.log(walletAddress, level, 'walletAddress, level1111111')
         if (!walletAddress || isNaN(targetLevel)) {
             return res.status(400).json({ message: "walletAddress and level are required" });
         }
