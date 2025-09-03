@@ -46,11 +46,11 @@ export const getNonce = async (req, res) => {
 // ✅ Step 2: Verify Signature
 export const verifySignature = async (req, res) => {
     try {
-        const { walletAddress, signature, ref } = req.body;
+        const { walletAddress, signature, nonce, ref } = req.body;
         if (!walletAddress || !signature) {
             return res.status(400).json({ message: "Wallet & signature required" });
         }
-
+        console.log(ref, 'refrefrefref')
         let user = await User.findOne({ walletAddress });
 
         if (!user) {
@@ -120,6 +120,7 @@ export const getReferralsAtLevel = async (req, res) => {
 
         // Find root user by walletAddress
         const rootUser = await User.findOne({ walletAddress });
+        console.log("Root User:", rootUser);
         if (!rootUser) {
             return res.status(404).json({ message: "User not found" });
         }
