@@ -80,14 +80,14 @@ export const verifySignature = async (req, res) => {
 
         // ✅ generate & save referral link (agar pehle na ho)
         if (!user.referralLink) {
-            user.referralLink = `${process.env.FRONTEND_URL}/?ref=${user?._id}`;
+            user.referralLink = `${process.env.FRONTEND_URL}/auth/login/?ref=${user?._id}`;
         }
 
         // ✅ refresh nonce
         user.nonce = randomBytes(16).toString("hex");
         await user.save();
         if (!user?.referralLink) {
-            user.referralLink = `${process.env.FRONTEND_URL}/signup?ref=${user._id}`
+            user.referralLink = `${process.env.FRONTEND_URL}/auth/login/?ref=${user._id}`
         }
         // ✅ get 15-level referral tree
         const referralTree = await getReferralTree(user._id);
