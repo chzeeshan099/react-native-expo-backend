@@ -95,7 +95,8 @@ export const verifySignature = async (req, res) => {
             message: "Login successful",
             referralLink: user.referralLink,
             referralTree,
-            walletAddress
+            walletAddress,
+            userId: user._id,
         });
     } catch (err) {
         console.error("❌ verifySignature error:", err);
