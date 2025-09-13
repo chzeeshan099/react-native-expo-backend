@@ -143,6 +143,16 @@ export const getReferralsAtLevel = async (req, res) => {
     }
 };
 // ✅ Example Protected Route
+export const getWallet = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id).select('wallet');
+        if (!user) return res.status(404).json({ error: 'user not found' });
+        return res.json({ wallet: user.wallet });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: 'server_error' });
+    }
+};
 export const getProfile = async (req, res) => {
     try {
         return res.json({

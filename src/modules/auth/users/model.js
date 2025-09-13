@@ -6,6 +6,12 @@ const userSchema = new mongoose.Schema(
     nonce: { type: String, required: true, }, // last issued nonce
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, // jisne invite kiya
     referralLink: String, // apna referral link
+    wallet: {
+      miningEarnings: { type: Number, default: 0 },
+      referralEarnings: { type: Number, default: 0 },
+      balance: { type: Number, default: 0 },
+    },
+    // Add other fields as needed
   },
   { timestamps: true }
 );
