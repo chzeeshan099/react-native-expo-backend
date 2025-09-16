@@ -1,4 +1,5 @@
-import express from 'express';
+
+import { io } from '../../server.js';
 import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 
@@ -24,7 +25,7 @@ const REF_PERCENT_PER_LEVEL = [
 export const miningController = async (req, res) => {
     try {
         const { userId, amount } = req.body;
-        console.log(userId , amount , 'userId_amount in miningController');
+        console.log(userId, amount, 'userId_amount in miningController');
         if (!userId || typeof amount !== 'number' || amount <= 0) {
             return res.status(400).json({ error: 'userId and valid amount required' });
         }
@@ -33,10 +34,17 @@ export const miningController = async (req, res) => {
         const miner = await User.findById(userId);
         if (!miner) return res.status(404).json({ error: 'miner not found' });
 
+
         // 2) update miner wallet
         miner.wallet.miningEarnings += amount;
         miner.wallet.balance += amount;
         await miner.save();
+
+        // Emit wallet update to miner
+        io.to(miner._id.toString()).emit('walletUpdated', {
+            miningEarnings: miner.wallet.miningEarnings,
+            balance: miner.wallet.balance
+        });
 
         // record miner transaction
         await Transaction.create({
@@ -60,6 +68,12 @@ export const miningController = async (req, res) => {
                 upline.wallet.referralEarnings += bonus;
                 upline.wallet.balance += bonus;
                 await upline.save();
+
+                // Emit wallet update to upline
+                io.to(upline._id.toString()).emit('walletUpdated', {
+                    referralEarnings: upline.wallet.referralEarnings,
+                    balance: upline.wallet.balance
+                });
 
                 await Transaction.create({
                     userId: upline._id,

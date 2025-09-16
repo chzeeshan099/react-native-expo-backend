@@ -1,11 +1,37 @@
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
 import app from './app.js';
+import http from 'http';
+import { Server } from 'socket.io';
 
 dotenv.config();
 connectDB();
 
 const PORT = process.env.PORT || 5001;
-app.listen(PORT, () => {
+
+// STEP 1: HTTP server manually create kiya
+const server = http.createServer(app);
+
+// STEP 2: Socket.IO server attach kiya
+const io = new Server(server, { cors: { origin: '*' } });
+
+// STEP 3: Socket.IO connection handle kiya
+io.on('connection', (socket) => {
+  console.log("✅ New client connected:", socket.id);
+
+  // Client join karega apna userId ke saath
+  socket.on('join', (userId) => {
+    socket.join(userId); // room join karega userId ke naam se
+    console.log(`📌 User joined room: ${userId}`);
+  });
+
+  socket.on('disconnect', () => {
+    console.log("❌ Client disconnected:", socket.id);
+  });
+});
+
+// STEP 4: HTTP + WebSocket dono ke liye listen
+export { io };
+server.listen(PORT, () => {
   console.log(`🚀 Server is running on port ${PORT}`);
 });
