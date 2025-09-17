@@ -207,7 +207,11 @@ export const getUserByID = async (req, res) => {
     try {
         const user = await User.findById(req.params.id);
         if (!user) return res.status(404).json({ error: 'user not found' });
-        return res.json({ user: user });
+       const userData = {
+            ...user.toObject(), // mongoose document ko plain object me convert karega
+            userId: user._id,
+        };
+        return res.json({ user: userData });
     } catch (err) {
         console.error(err);
         return res.status(500).json({ error: 'server_error' });
