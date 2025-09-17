@@ -11,7 +11,7 @@ const userSchema = new mongoose.Schema(
       referralEarnings: { type: Number, default: 0 },
       balance: { type: Number, default: 0 },
     },
-    // Add other fields as needed
+    image_url: String,
   },
   { timestamps: true }
 );
