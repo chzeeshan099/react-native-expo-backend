@@ -41,6 +41,11 @@ export const getNonce = async (req, res) => {
             { upsert: true, new: true }
         );
 
+        // If referral used and user is new, add to referrer's directTeam
+        if (ref && user.isNew) {
+            await User.findByIdAndUpdate(ref, { $addToSet: { directTeam: user._id } });
+        }
+
         return res.status(200).json({ nonce: user.nonce });
     } catch (err) {
         console.error("❌ getNonce error:", err);
@@ -207,7 +212,7 @@ export const getUserByID = async (req, res) => {
     try {
         const user = await User.findById(req.params.id);
         if (!user) return res.status(404).json({ error: 'user not found' });
-       const userData = {
+        const userData = {
             ...user.toObject(), // mongoose document ko plain object me convert karega
             userId: user._id,
         };

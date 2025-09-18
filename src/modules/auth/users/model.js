@@ -10,8 +10,20 @@ const userSchema = new mongoose.Schema(
       miningEarnings: { type: Number, default: 0 },
       referralEarnings: { type: Number, default: 0 },
       balance: { type: Number, default: 0 },
+      stakingAmount: { type: Number, default: 10 },
     },
+
     image_url: String,
+    status: {
+      type: String,
+      enum: ['inactive', 'active'],
+      default: 'inactive'
+    },
+    miningTime: {
+      type: Date,
+      default: null
+    },
+    directTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }],
   },
   { timestamps: true }
 );

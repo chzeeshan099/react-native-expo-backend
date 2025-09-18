@@ -1,7 +1,9 @@
-
 import { io } from '../../server.js';
 import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
+
+// Configure mining cooldown time (in hours)
+const MINING_COOLDOWN_HOURS = 8; // 👈 Ye variable change karke aap time adjust kar sakte ho
 
 // Configure referral reward per level (either fixed amounts or percentage of mining amount)
 const REF_PERCENT_PER_LEVEL = [
@@ -24,26 +26,56 @@ const REF_PERCENT_PER_LEVEL = [
 
 export const miningController = async (req, res) => {
     try {
-        const { userId, amount } = req.body;
-        console.log(userId, amount, 'userId_amount in miningController');
-        if (!userId || typeof amount !== 'number' || amount <= 0) {
-            return res.status(400).json({ error: 'userId and valid amount required' });
+        const { userId, amount, miningTime } = req.body;
+        console.log(userId, amount, miningTime, 'userId_amount_miningTime in miningController');
+        if (!userId || typeof amount !== 'number' || amount <= 0 || !miningTime) {
+            return res.status(400).json({ error: 'userId, valid amount, and miningTime required' });
         }
 
         // 1) find miner
         const miner = await User.findById(userId);
         if (!miner) return res.status(404).json({ error: 'miner not found' });
 
+        // 2) Check miningTime and status
+        const now = new Date(miningTime);
+        let canMine = false;
+        if (!miner.miningTime) {
+            // First time mining
+            canMine = true;
+        } else {
+            const lastMining = new Date(miner.miningTime);
+            const diffHours = (now - lastMining) / (1000 * 60 * 60);
+            if (diffHours >= MINING_COOLDOWN_HOURS) {
+                canMine = true;
+                // If cooldown time has passed and user hasn't mined, set status to inactive before mining
+                if (miner.status === 'active') {
+                    miner.status = 'inactive';
+                    await miner.save();
+                    io.to(miner._id.toString()).emit('statusUpdated', {
+                        status: miner.status
+                    });
+                }
+            }
+        }
 
-        // 2) update miner wallet
+        if (!canMine) {
+            // Not enough time passed
+            return res.status(400).json({ error: `Mining not allowed. ${MINING_COOLDOWN_HOURS} hours not completed yet.` });
+        }
+
+        // 3) update miner wallet, miningTime, status
         miner.wallet.miningEarnings += amount;
         miner.wallet.balance += amount;
+        miner.miningTime = now;
+        miner.status = 'active';
         await miner.save();
 
-        // Emit wallet update to miner
+        // Emit wallet and status update to miner
         io.to(miner._id.toString()).emit('walletUpdated', {
             miningEarnings: miner.wallet.miningEarnings,
-            balance: miner.wallet.balance
+            balance: miner.wallet.balance,
+            status: miner.status,
+            miningTime: miner.miningTime
         });
 
         // record miner transaction
@@ -54,7 +86,7 @@ export const miningController = async (req, res) => {
             amount: amount
         });
 
-        // 3) distribute referral bonuses up to 15 levels
+        // 4) distribute referral bonuses up to 15 levels
         let current = miner;
         let level = 1;
         while (current && current.referredBy && level <= 15) {
@@ -88,16 +120,18 @@ export const miningController = async (req, res) => {
             level++;
         }
 
-        // 4) Return updated miner wallet (frontend will refresh page to see changes)
-        const updatedMiner = await User.findById(userId).select('wallet');
+        // 5) Return updated miner wallet and status
+        const updatedMiner = await User.findById(userId).select('wallet status miningTime');
 
         return res.json({
             success: true,
             message: 'Mining processed synchronously',
-            wallet: updatedMiner.wallet
+            wallet: updatedMiner.wallet,
+            status: updatedMiner.status,
+            miningTime: updatedMiner.miningTime
         });
     } catch (err) {
         console.error('Mining error:', err);
         return res.status(500).json({ error: 'internal_server_error', detail: err.message });
     }
-}
+};
