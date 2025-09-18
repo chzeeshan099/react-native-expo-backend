@@ -2,8 +2,8 @@ import { io } from '../../server.js';
 import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 
-// Configure mining cooldown time (in hours)
-const MINING_COOLDOWN_HOURS = 8; // 👈 Ye variable change karke aap time adjust kar sakte ho
+// Configure mining cooldown time (in minutes)
+const MINING_COOLDOWN_MINUTES = 1; // 👈 Example: 120 minutes = 2 hours (change this to any minutes you want)
 
 // Configure referral reward per level (either fixed amounts or percentage of mining amount)
 const REF_PERCENT_PER_LEVEL = [
@@ -44,8 +44,8 @@ export const miningController = async (req, res) => {
             canMine = true;
         } else {
             const lastMining = new Date(miner.miningTime);
-            const diffHours = (now - lastMining) / (1000 * 60 * 60);
-            if (diffHours >= MINING_COOLDOWN_HOURS) {
+            const diffMinutes = (now - lastMining) / (1000 * 60); // ⏱ Difference in minutes
+            if (diffMinutes >= MINING_COOLDOWN_MINUTES) {
                 canMine = true;
                 // If cooldown time has passed and user hasn't mined, set status to inactive before mining
                 if (miner.status === 'active') {
@@ -60,7 +60,9 @@ export const miningController = async (req, res) => {
 
         if (!canMine) {
             // Not enough time passed
-            return res.status(400).json({ error: `Mining not allowed. ${MINING_COOLDOWN_HOURS} hours not completed yet.` });
+            return res.status(400).json({ 
+                error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.` 
+            });
         }
 
         // 3) update miner wallet, miningTime, status
