@@ -7,22 +7,23 @@ const MINING_COOLDOWN_MINUTES = 1; // 👈 Example: 120 minutes = 2 hours (chang
 
 // Configure referral reward per level (either fixed amounts or percentage of mining amount)
 const REF_PERCENT_PER_LEVEL = [
-    0.10, // level 1 -> 10% of mining amount
-    0.05, // level 2 -> 5%
-    0.03, // level 3 -> 3%
-    0.02, // 4
-    0.02, // 5
-    0.01, // 6
-    0.01, // 7
-    0.005, // 8
-    0.005, // 9
-    0.005, // 10
-    0.002, // 11
-    0.002, // 12
-    0.001, // 13
-    0.001, // 14
-    0.001  // 15
+    0.01, // Level 1 → 1% of mining amount
+    0.01, // Level 2 → 1% of mining amount
+    0.01, // Level 3 → 1% of mining amount
+    0.01, // Level 4 → 1% of mining amount
+    0.01, // Level 5 → 1% of mining amount
+    0.01, // Level 6 → 1% of mining amount
+    0.01, // Level 7 → 1% of mining amount
+    0.01, // Level 8 → 1% of mining amount
+    0.01, // Level 9 → 1% of mining amount
+    0.01, // Level 10 → 1% of mining amount
+    0.01, // Level 11 → 1% of mining amount
+    0.01, // Level 12 → 1% of mining amount
+    0.01, // Level 13 → 1% of mining amount
+    0.01, // Level 14 → 1% of mining amount
+    0.01  // Level 15 → 1% of mining amount
 ];
+
 
 export const miningController = async (req, res) => {
     try {
@@ -60,8 +61,8 @@ export const miningController = async (req, res) => {
 
         if (!canMine) {
             // Not enough time passed
-            return res.status(400).json({ 
-                error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.` 
+            return res.status(400).json({
+                error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.`
             });
         }
 
