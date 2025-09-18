@@ -3,7 +3,7 @@ import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 
 // Configure mining cooldown time (in minutes)
-const MINING_COOLDOWN_MINUTES = 1; // 👈 Example: 120 minutes = 2 hours (change this to any minutes you want)
+const MINING_COOLDOWN_MINUTES = 5; // 👈 Example: 120 minutes = 2 hours (change this to any minutes you want)
 
 // Configure referral reward per level (either fixed amounts or percentage of mining amount)
 const REF_PERCENT_PER_LEVEL = [
