@@ -108,6 +108,7 @@ export const verifySignature = async (req, res) => {
             walletAddress,
             userId: user._id,
             image_url: user.image_url || null,
+            referredBy: user.referredBy || null,
         });
     } catch (err) {
         console.error("❌ verifySignature error:", err);
