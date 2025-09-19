@@ -69,7 +69,6 @@ export const verifySignature = async (req, res) => {
             return res.status(400).json({ message: "Wallet & signature required" });
         }
         let user = await User.findOne({ walletAddress });
-        const referralLink = `${process.env.FRONTEND_URL}/auth/login/?ref=${user?._id}`;
         if (!user) {
             return res.status(404).json({ message: "User not found. Please get nonce first." });
         }
@@ -92,7 +91,7 @@ export const verifySignature = async (req, res) => {
 
         // ✅ generate & save referral link (agar pehle na ho)
         if (!user.referralLink) {
-            user.referralLink = referralLink;
+            user.referralLink = `${process.env.FRONTEND_URL}/auth/login/?ref=${user?._id}`;
         }
 
         // ✅ refresh nonce
