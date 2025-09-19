@@ -181,8 +181,15 @@ cron.schedule('*/5 * * * *', async () => {
                 user.status = 'inactive';
                 await user.save();
 
-                // Emit status change to frontend
-                io.to(user._id.toString()).emit('statusUpdated', { status: 'inactive' });
+                // 🔥 Get latest wallet info (after status update)
+                const updatedUser = await User.findById(user._id).select('wallet status miningTime');
+
+                // ✅ Emit same event as miningController
+                io.to(user._id.toString()).emit('walletUpdated', {
+                    wallet: updatedUser.wallet,
+                    status: updatedUser.status,
+                    miningTime: updatedUser.miningTime
+                });
 
                 console.log(`⏳ User ${user._id} status set to inactive by cron job`);
             }
@@ -191,3 +198,4 @@ cron.schedule('*/5 * * * *', async () => {
         console.error('Cron job error:', err);
     }
 });
+
