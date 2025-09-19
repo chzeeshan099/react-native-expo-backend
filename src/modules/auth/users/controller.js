@@ -29,21 +29,29 @@ export const getNonce = async (req, res) => {
             return res.status(400).json({ message: "Wallet address required" });
         }
 
-        // Prepare update fields
-        let updateFields = { nonce: randomBytes(16).toString("hex") };
-        if (ref) {
-            updateFields.referredBy = ref;
-        }
+        // ✅ Step 1: Pehle check karo user exist karta hai ya nahi
+        let user = await User.findOne({ walletAddress });
 
-        const user = await User.findOneAndUpdate(
-            { walletAddress },
-            { $set: updateFields },
-            { upsert: true, new: true }
-        );
+        if (!user) {
+            // ✅ New user create karo
+            user = new User({
+                walletAddress,
+                nonce: randomBytes(16).toString("hex"),
+                ...(ref && { referredBy: ref }), // sirf tab set karo jab naya user ho
+            });
 
-        // If referral used and user is new, add to referrer's directTeam
-        if (ref && user.isNew) {
-            await User.findByIdAndUpdate(ref, { $addToSet: { directTeam: user._id } });
+            await user.save();
+
+            // ✅ Agar ref exist hai to referrer ke directTeam me add karo
+            if (ref) {
+                await User.findByIdAndUpdate(ref, {
+                    $addToSet: { directTeam: user._id }
+                });
+            }
+        } else {
+            // ✅ Existing user: sirf nonce refresh karo, ref ko touch na karo
+            user.nonce = randomBytes(16).toString("hex");
+            await user.save();
         }
 
         return res.status(200).json({ nonce: user.nonce });
