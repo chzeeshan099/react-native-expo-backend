@@ -97,9 +97,6 @@ export const verifySignature = async (req, res) => {
         // ✅ refresh nonce
         user.nonce = randomBytes(16).toString("hex");
         await user.save();
-        if (!user?.referralLink) {
-            user.referralLink = `${process.env.FRONTEND_URL}/auth/login/?ref=${user._id}`
-        }
         // ✅ get 15-level referral tree
         const referralTree = await getReferralTree(user._id);
 
