@@ -100,35 +100,35 @@ export const miningController = async (req, res) => {
 // ==========================
 // 🕒 Cron job runs every 5 minutes
 // Format: '*/5 * * * *' → every 5 minutes
-// cron.schedule("*/1 * * * *", async () => {
-//     try {
-//         console.log("🕒 Cron job triggered at:", new Date().toISOString());
-//         const now = new Date();
-//         const activeUsers = await User.find({ status: "active" });
-//         console.log("🔍 Active users found:", activeUsers.length);
-//         for (const user of activeUsers) {
-//             if (!user.miningTime) continue;
+cron.schedule("*/1 * * * *", async () => {
+    try {
+        console.log("🕒 Cron job triggered at:", new Date().toISOString());
+        const now = new Date();
+        const activeUsers = await User.find({ status: "active" });
+        console.log("🔍 Active users found:", activeUsers.length);
+        for (const user of activeUsers) {
+            if (!user.miningTime) continue;
 
-//             const lastMining = new Date(user.miningTime);
-//             const diffMinutes = (now - lastMining) / (1000 * 60);
+            const lastMining = new Date(user.miningTime);
+            const diffMinutes = (now - lastMining) / (1000 * 60);
 
-//             if (diffMinutes >= MINING_COOLDOWN_MINUTES) {
-//                 user.status = "inactive";
-//                 await user.save();
+            if (diffMinutes >= MINING_COOLDOWN_MINUTES) {
+                user.status = "inactive";
+                await user.save();
 
-//                 // 🟢 Broadcast to all clients
-//                 io.emit("statusUpdated", {
-//                     userId: user._id,
-//                     status: user.status,
-//                     wallet: user.wallet,
-//                     miningTime: user.miningTime
-//                 });
+                // 🟢 Broadcast to all clients
+                io.emit("statusUpdated", {
+                    userId: user._id,
+                    status: user.status,
+                    wallet: user.wallet,
+                    miningTime: user.miningTime
+                });
 
-//                 console.log(`⏳ User ${user._id} status set to inactive & emitted`);
-//             }
-//         }
-//     } catch (err) {
-//         console.error("Cron job error:", err);
-//     }
-// });
+                console.log(`⏳ User ${user._id} status set to inactive & emitted`);
+            }
+        }
+    } catch (err) {
+        console.error("Cron job error:", err);
+    }
+});
 
