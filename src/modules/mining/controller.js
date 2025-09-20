@@ -100,7 +100,7 @@ export const miningController = async (req, res) => {
 // ==========================
 // 🕒 Cron job runs every 5 minutes
 // Format: '*/5 * * * *' → every 5 minutes
-cron.schedule("*/1 * * * *", async () => {
+cron.schedule("*/5 * * * *", async () => {
     try {
         console.log("🕒 Cron job triggered at:", new Date().toISOString());
         const now = new Date();
