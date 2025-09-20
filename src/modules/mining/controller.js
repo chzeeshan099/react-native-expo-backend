@@ -81,8 +81,7 @@ export const miningController = async (req, res) => {
 
         // Emit wallet update
         io.to(miner._id.toString()).emit('walletUpdated', {
-            miningEarnings: miner.wallet.miningEarnings,
-            balance: miner.wallet.balance,
+            wallet: miner.wallet,
             status: miner.status,
             miningTime: miner.miningTime
         });
