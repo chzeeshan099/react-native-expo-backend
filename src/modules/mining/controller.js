@@ -115,14 +115,14 @@ cron.schedule("*/1 * * * *", async () => {
             if (diffMinutes >= MINING_COOLDOWN_MINUTES) {
                 user.status = "inactive";
                 await user.save();
-
-                // 🟢 Broadcast to all clients
-                io.emit("statusUpdated", {
+                console.log('before_statusUpdated')
+                io.to(user._id.toString()).emit("statusUpdated", {
                     userId: user._id,
                     status: user.status,
                     wallet: user.wallet,
                     miningTime: user.miningTime
                 });
+                console.log('after_statusUpdated')
 
                 console.log(`⏳ User ${user._id} status set to inactive & emitted`);
             }
