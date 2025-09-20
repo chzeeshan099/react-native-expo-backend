@@ -116,7 +116,8 @@ cron.schedule("*/1 * * * *", async () => {
                 user.status = "inactive";
                 await user.save();
                 console.log('before_statusUpdated')
-                io.to(user._id.toString()).emit("statusUpdated", {
+                // 🟢 Broadcast to all clients
+                io.emit("statusUpdated", {
                     userId: user._id,
                     status: user.status,
                     wallet: user.wallet,
