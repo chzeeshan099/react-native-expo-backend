@@ -28,8 +28,21 @@ const worker = new Worker(
       if (upline.status === "active") {
         const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(8);
         if (bonus > 0) {
+
+
+          // ✅ Reset todayIncome if date changed
+          const today = new Date().toDateString();
+          const lastDate = upline.wallet.todayIncomeDate
+            ? new Date(upline.wallet.todayIncomeDate).toDateString()
+            : null;
+          if (lastDate !== today) {
+            upline.wallet.todayIncome = 0;
+            upline.wallet.todayIncomeDate = new Date();
+          }
+          // ✅ Add referral bonus to todayIncome & wallet
           upline.wallet.referralEarnings += bonus;
           upline.wallet.balance += bonus;
+          upline.wallet.todayIncome += bonus;
           await upline.save();
 
           // Socket update bhej sakte ho (agar aap real-time chaho)

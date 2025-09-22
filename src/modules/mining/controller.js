@@ -26,10 +26,21 @@ export const miningController = async (req, res) => {
                 error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.`
             });
         }
+        // ✅ Reset todayIncome if date changed
+        const today = new Date().toDateString();
+        const lastDate = miner.wallet.todayIncomeDate
+            ? new Date(miner.wallet.todayIncomeDate).toDateString()
+            : null;
 
-        // ✅ Update miner wallet in one go
+        if (lastDate !== today) {
+            miner.wallet.todayIncome = 0;
+            miner.wallet.todayIncomeDate = new Date();
+        }
+
+        // ✅ Add mining earnings & todayIncome
         miner.wallet.miningEarnings += amount;
         miner.wallet.balance += amount;
+        miner.wallet.todayIncome += amount;
         miner.miningTime = now;
         miner.status = 'active';
         await miner.save();
@@ -47,41 +58,6 @@ export const miningController = async (req, res) => {
             type: 'mining',
             amount
         });
-
-        // ✅ Referral bonus loop
-        // let current = miner;
-        // let level = 1;
-        // while (current?.referredBy && level <= 15) {
-        //     const upline = await User.findById(current.referredBy);
-        //     if (!upline) break;
-
-        //     if (upline.status === 'active') {
-        //         const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(8);
-        //         if (bonus > 0) {
-        //             upline.wallet.referralEarnings += bonus;
-        //             upline.wallet.balance += bonus;
-        //             await upline.save();
-
-        //             io.to(upline._id.toString()).emit('walletUpdated', {
-        //                 wallet: upline.wallet
-        //             });
-
-        //             await Transaction.create({
-        //                 userId: upline._id,
-        //                 fromUserId: miner._id,
-        //                 type: 'referral',
-        //                 level,
-        //                 amount: bonus
-        //             });
-
-        //             console.log(`💸 Commission: Level ${level} → ${upline._id} got ${bonus}`);
-        //         }
-        //     } else {
-        //         console.log(`⛔ Commission skipped: Level ${level} → ${upline._id} is inactive`);
-        //     }
-        //     current = upline;
-        //     level++;
-        // }
         ////////////////////////////////////////////////////////////////////////////////////////
         // ✅ Job queue me upliners ka kaam dal do
         await miningReferralQueue.add("miningReferralBonusQueue", {
