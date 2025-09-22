@@ -34,7 +34,7 @@ const worker = new Worker(
 
           // Socket update bhej sakte ho (agar aap real-time chaho)
           if (io) {
-            io.emit("walletUpdated", {
+            io.emit("walletUpdatedUpliners", {
               userId: upline._id,
               wallet: upline.wallet,
             });
