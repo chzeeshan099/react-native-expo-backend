@@ -1,11 +1,11 @@
 import "dotenv/config.js";
-import "../config/redis.js"; // just to init Redis logs
+import "../src/config/redis.js"; // just to init Redis logs
 import { Worker } from "bullmq";
 import mongoose from "mongoose";
-import redis from "../config/redis.js";
-import User from "../modules/auth/users/model.js";
-import Transaction from "../modules/transaction/model.js";
-import { io } from "../server.js"; // optional, agar socket events send karne ho
+import redis from "../src/config/redis.js";
+import User from "../src/modules/auth/users/model.js";
+import Transaction from "../src/modules/transaction/model.js";
+import { io } from "../src/server.js"; // optional, agar socket events send karne ho
 
 const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
 
