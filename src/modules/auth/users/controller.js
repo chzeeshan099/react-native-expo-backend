@@ -228,3 +228,58 @@ export const getUserByID = async (req, res) => {
         return res.status(500).json({ error: 'server_error' });
     }
 };
+
+export const getTeamStats = async (req, res) => {
+    try {
+        const { walletAddress } = req.body;
+        if (!walletAddress) {
+            return res.status(400).json({
+                success: false,
+                message: "walletAddress is required"
+            });
+        }
+
+        const rootUser = await User.findOne({ walletAddress });
+        if (!rootUser) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        let currentLevelUsers = [rootUser._id];
+        let communityCount = 0;
+        let directTeamCount = 0;
+
+        for (let i = 1; i <= 15; i++) {
+            const users = await User.find({ referredBy: { $in: currentLevelUsers } });
+
+            if (i === 1) {
+                directTeamCount = users.length;
+            }
+
+            communityCount += users.length;
+
+            currentLevelUsers = users.map(u => u._id);
+            if (currentLevelUsers.length === 0) break;
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Fetch data successfully",
+            data: {
+                directTeam: directTeamCount,
+                communitySize: communityCount
+            }
+        });
+
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
+
+
