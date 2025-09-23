@@ -44,7 +44,8 @@ const worker = new Worker(
           upline.wallet.balance += bonus;
           upline.wallet.todayIncome += bonus;
           await upline.save();
-
+          console.log('upline_wallet_todayIncome', upline.wallet.todayIncome);
+          console.log('upline_income_distrbution');
           // Socket update bhej sakte ho (agar aap real-time chaho)
           // if (io) {
           //   io.emit("walletUpdatedUpliners", {
