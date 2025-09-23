@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import redis from "../src/config/redis.js";
 import User from "../src/modules/auth/users/model.js";
 import Transaction from "../src/modules/transaction/model.js";
-import { io } from "../src/server.js"; // optional, agar socket events send karne ho
+// import { io } from "../src/server.js"; // optional, agar socket events send karne ho
 
 const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
 
@@ -46,12 +46,12 @@ const worker = new Worker(
           await upline.save();
 
           // Socket update bhej sakte ho (agar aap real-time chaho)
-          if (io) {
-            io.emit("walletUpdatedUpliners", {
-              userId: upline._id,
-              wallet: upline.wallet,
-            });
-          }
+          // if (io) {
+          //   io.emit("walletUpdatedUpliners", {
+          //     userId: upline._id,
+          //     wallet: upline.wallet,
+          //   });
+          // }
 
           await Transaction.create({
             userId: upline._id,

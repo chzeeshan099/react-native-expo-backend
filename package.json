@@ -7,6 +7,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/server.js",
     "start:worker": "node workers/miningWorker.js",
+    "dev:worker": "nodemon workers/miningWorker.js",
     "dev": "nodemon src/server.js"
   },
   "keywords": [],
