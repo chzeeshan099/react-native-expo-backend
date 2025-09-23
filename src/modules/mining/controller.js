@@ -60,10 +60,12 @@ export const miningController = async (req, res) => {
         });
         ////////////////////////////////////////////////////////////////////////////////////////
         // ✅ Job queue me upliners ka kaam dal do
-        // await miningReferralQueue.add("miningReferralBonusQueue", {
-        //     minerId: miner._id,
-        //     amount,
-        // });
+        miningReferralQueue.add("miningReferralBonusQueue", {
+            minerId: miner._id,
+            amount,
+        }).catch((err) => {
+            console.error("Failed to add job to miningReferralQueue:", err);
+        });
         ///////////////////////////////////////////////////////////////////////////////////////
 
         return res.json({
