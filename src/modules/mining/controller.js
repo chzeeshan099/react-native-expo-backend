@@ -4,7 +4,7 @@ import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 import cron from 'node-cron';
 
-const MINING_COOLDOWN_MINUTES = 3;
+const MINING_COOLDOWN_MINUTES = 0.1;
 const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
 
 export const miningController = async (req, res) => {
@@ -58,15 +58,13 @@ export const miningController = async (req, res) => {
             type: 'mining',
             amount
         });
-        ////////////////////////////////////////////////////////////////////////////////////////
-        // ✅ Job queue me upliners ka kaam dal do
+        // ✅ Job queue wallet upliners update in background jobs 
         miningReferralQueue.add("miningReferralBonusQueue", {
             minerId: miner._id,
             amount,
         }).catch((err) => {
             console.error("Failed to add job to miningReferralQueue:", err);
         });
-        ///////////////////////////////////////////////////////////////////////////////////////
 
         return res.json({
             success: true,
