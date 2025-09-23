@@ -60,10 +60,10 @@ export const miningController = async (req, res) => {
         });
         ////////////////////////////////////////////////////////////////////////////////////////
         // ✅ Job queue me upliners ka kaam dal do
-        await miningReferralQueue.add("miningReferralBonusQueue", {
-            minerId: miner._id,
-            amount,
-        });
+        // await miningReferralQueue.add("miningReferralBonusQueue", {
+        //     minerId: miner._id,
+        //     amount,
+        // });
         ///////////////////////////////////////////////////////////////////////////////////////
 
         return res.json({
