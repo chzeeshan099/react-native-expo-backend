@@ -1,6 +1,8 @@
-import { Queue } from "bullmq";
-import redis from "../config/redis.js";
 
-export const miningReferralQueue = new Queue("miningReferralBonusQueue", {
-    connection: redis,
-});
+import Agenda from "agenda";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const agenda = new Agenda({ db: { address: process.env.MONGO_URI } });
+export default agenda;

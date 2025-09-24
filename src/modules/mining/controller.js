@@ -1,10 +1,10 @@
-import { miningReferralQueue } from '../../queues/MiningReferralQueue.js';
+import agenda from '../../queues/MiningReferralQueue.js';
 import { io } from '../../server.js';
 import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 import cron from 'node-cron';
 
-const MINING_COOLDOWN_MINUTES = 10;
+const MINING_COOLDOWN_MINUTES = 1;
 const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
 
 export const miningController = async (req, res) => {
@@ -58,13 +58,16 @@ export const miningController = async (req, res) => {
             type: 'mining',
             amount
         });
+        const jobs = await agenda.jobs({ name: 'referralBonus' });
+        console.log(jobs,'jobsjobs'); // Array of job objects
         // ✅ Job queue wallet upliners update in background jobs 
-        miningReferralQueue.add("miningReferralBonusQueue", {
+        agenda.now("referralBonus", {
             minerId: miner._id,
             amount,
-        }).catch((err) => {
-            console.error("Failed to add job to miningReferralQueue:", err);
-        });
+        })
+            .catch((err) => {
+                console.error("Failed to schedule referralBonus job in Agenda:", err);
+            });
 
         return res.json({
             success: true,

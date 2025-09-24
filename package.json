@@ -15,6 +15,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "agenda": "^5.0.0",
     "bcryptjs": "^3.0.2",
     "bullmq": "^5.58.7",
     "cors": "^2.8.5",
