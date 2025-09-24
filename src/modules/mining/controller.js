@@ -4,7 +4,7 @@ import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 import cron from 'node-cron';
 
-const MINING_COOLDOWN_MINUTES = 1;
+const MINING_COOLDOWN_MINUTES = 10;
 const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
 
 export const miningController = async (req, res) => {

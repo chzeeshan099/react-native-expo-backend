@@ -36,7 +36,7 @@ agenda.define("referralBonus", async (job) => {
         break;
       }
       if (upline.status === "active") {
-        const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(8);
+        const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(4);
         if (bonus > 0) {
           try {
             // ✅ Reset todayIncome if date changed
