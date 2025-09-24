@@ -7,13 +7,13 @@ const userSchema = new mongoose.Schema(
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, // jisne invite kiya
     referralLink: String, // apna referral link
     wallet: {
-      miningEarnings: { type: Number, default: 0 },
-      referralEarnings: { type: Number, default: 0 },
-      balance: { type: Number, default: 0 },
-      stakingAmount: { type: Number, default: 10 },
-      todayIncome: { type: Number, default: 0 },
-      totalDeposit: { type: Number, default: 0 }, 
-      totalWithdraw: { type: Number, default: 0 },
+      miningEarnings: { type: Number, default: 0.00 },
+      referralEarnings: { type: Number, default: 0.00 },
+      balance: { type: Number, default: 0.00 },
+      stakingAmount: { type: Number, default: 10.00 },
+      todayIncome: { type: Number, default: 0.00 },
+      totalDeposit: { type: Number, default: 0.00 }, 
+      totalWithdraw: { type: Number, default: 0.00 },
       todayIncomeDate: { type: Date, default: () => new Date() },
     },
 
