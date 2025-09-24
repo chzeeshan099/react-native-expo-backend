@@ -18,6 +18,7 @@ const worker = new Worker(
   async (job) => {
     console.log(`👷 Processing job: ${job.id}`);
     const { minerId, amount } = job.data;
+    console.log(`Miner ID: ${minerId}, Amount: ${amount}`);
     try {
       let current = await User.findById(minerId);
       if (!current) {
