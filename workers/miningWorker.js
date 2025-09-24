@@ -14,62 +14,71 @@ await mongoose.connect(process.env.MONGO_URI);
 console.log("✅ Worker connected to MongoDB");
 
 const worker = new Worker(
-  "miningReferralBonusQueue",  // Queue name jo MiningReferralQueue.js me hai
+  "miningReferralBonusQueue",
   async (job) => {
     console.log(`👷 Processing job: ${job.id}`);
     const { minerId, amount } = job.data;
-
-    let current = await User.findById(minerId);
-    let level = 1;
-    while (current?.referredBy && level <= 15) {
-      const upline = await User.findById(current.referredBy);
-      if (!upline) break;
-
-      if (upline.status === "active") {
-        const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(8);
-        if (bonus > 0) {
-
-
-          // ✅ Reset todayIncome if date changed
-          const today = new Date().toDateString();
-          const lastDate = upline.wallet.todayIncomeDate
-            ? new Date(upline.wallet.todayIncomeDate).toDateString()
-            : null;
-          if (lastDate !== today) {
-            upline.wallet.todayIncome = 0;
-            upline.wallet.todayIncomeDate = new Date();
-          }
-          // ✅ Add referral bonus to todayIncome & wallet
-          upline.wallet.referralEarnings += bonus;
-          upline.wallet.balance += bonus;
-          upline.wallet.todayIncome += bonus;
-          await upline.save();
-          console.log('upline_wallet_todayIncome', upline.wallet.todayIncome);
-          console.log('upline_income_distrbution');
-          // Socket update bhej sakte ho (agar aap real-time chaho)
-          // if (io) {
-          //   io.emit("walletUpdatedUpliners", {
-          //     userId: upline._id,
-          //     wallet: upline.wallet,
-          //   });
-          // }
-
-          await Transaction.create({
-            userId: upline._id,
-            fromUserId: minerId,
-            type: "referral",
-            level,
-            amount: bonus,
-          });
-
-          console.log(`💸 Level ${level} bonus sent to ${upline._id}`);
-        }
+    try {
+      let current = await User.findById(minerId);
+      if (!current) {
+        console.error(`❌ Miner not found: ${minerId}`);
+        return;
       }
-      current = upline;
-      level++;
+      let level = 1;
+      while (current?.referredBy && level <= 15) {
+        let upline;
+        try {
+          upline = await User.findById(current.referredBy);
+        } catch (err) {
+          console.error(`❌ Error finding upline (level ${level}):`, err);
+          break;
+        }
+        if (!upline) {
+          console.error(`❌ Upline not found for user ${current._id} at level ${level}`);
+          break;
+        }
+        if (upline.status === "active") {
+          const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(8);
+          if (bonus > 0) {
+            try {
+              // ✅ Reset todayIncome if date changed
+              const today = new Date().toDateString();
+              const lastDate = upline.wallet.todayIncomeDate
+                ? new Date(upline.wallet.todayIncomeDate).toDateString()
+                : null;
+              if (lastDate !== today) {
+                upline.wallet.todayIncome = 0;
+                upline.wallet.todayIncomeDate = new Date();
+              }
+              // ✅ Add referral bonus to todayIncome & wallet
+              upline.wallet.referralEarnings += bonus;
+              upline.wallet.balance += bonus;
+              upline.wallet.todayIncome += bonus;
+              await upline.save();
+              await Transaction.create({
+                userId: upline._id,
+                fromUserId: minerId,
+                type: "referral",
+                level,
+                amount: bonus,
+              });
+              console.log(`💸 Level ${level} bonus sent to ${upline._id}`);
+            } catch (err) {
+              console.error(`❌ Error updating upline wallet or creating transaction (level ${level}):`, err);
+            }
+          } else {
+            console.log(`ℹ️ Bonus for level ${level} is zero, skipping.`);
+          }
+        } else {
+          console.log(`ℹ️ Upline ${upline._id} at level ${level} is not active.`);
+        }
+        current = upline;
+        level++;
+      }
+      console.log(`✅ Job ${job.id} completed`);
+    } catch (err) {
+      console.error(`❌ Error processing job ${job.id}:`, err);
     }
-
-    console.log(`✅ Job ${job.id} completed`);
   },
   {
     connection: redis,
