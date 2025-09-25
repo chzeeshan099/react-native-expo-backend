@@ -220,7 +220,7 @@ export const getProfile = async (req, res) => {
 };
 export const getUserByID = async (req, res) => {
     try {
-        const user = await User.findById(req.params.id);
+        let user = await User.findById(req.params.id);
         if (!user) return res.status(404).json({ error: 'user not found' });
          // ✅ Fallback reset if date changed
         user = await resetTodayIncome(user);

@@ -10,7 +10,7 @@ export async function resetTodayIncome(user) {
         : null;
 
     if (lastDateDubai !== todayDubai) {
-        user.wallet.todayIncome = 0;
+        user.wallet.todayIncome = 0.00;
         user.wallet.todayIncomeDate = moment().tz("Asia/Dubai").toDate();
         await user.save();
     }
