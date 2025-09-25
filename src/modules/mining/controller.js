@@ -48,7 +48,10 @@ export const miningController = async (req, res) => {
         io.to(miner._id.toString()).emit('walletUpdated', {
             wallet: miner.wallet,
             status: miner.status,
-            miningTime: miner.miningTime
+            miningTime: miner.miningTime,
+            userId: miner._id.toString(),
+            referredBy: miner.referredBy,
+            walletAddress: miner.walletAddress,
         });
 
         await Transaction.create({
@@ -58,7 +61,7 @@ export const miningController = async (req, res) => {
             amount
         });
         const jobs = await agenda.jobs({ name: 'referralBonus' });
-        console.log(jobs,'jobsjobs'); // Array of job objects
+        console.log(jobs, 'jobsjobs'); // Array of job objects
         // ✅ Job queue wallet upliners update in background jobs 
         agenda.now("referralBonus", {
             minerId: miner._id,
