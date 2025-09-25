@@ -6,7 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/server.js",
-    "start:worker": "node workers/miningWorker.js",
+   "start:worker": "node workers/miningWorker.js",
     "dev:worker": "nodemon workers/miningWorker.js",
     "dev": "nodemon src/server.js"
   },
@@ -25,6 +25,8 @@
     "ioredis": "^5.7.0",
     "joi": "^17.13.3",
     "jsonwebtoken": "^9.0.2",
+    "module-alias": "^2.2.3",
+    "moment-timezone": "^0.6.0",
     "mongoose": "^8.18.0",
     "multer": "^1.4.5-lts.2",
     "nanoid": "^5.1.5",
@@ -35,5 +37,9 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.9"
+  },
+  "_moduleAliases": {
+    "@root": ".",
+    "@src": "src"
   }
 }

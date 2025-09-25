@@ -1,4 +1,4 @@
-import { apiError } from '../utils/apiErrorHandler.js'
+import { apiError } from '../utils/apiErrorHandler.js';
 
 // middleware/validateRequest.js
 export const validateRequest = (validateFn, context) => {

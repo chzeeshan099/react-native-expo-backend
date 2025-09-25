@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import jwt from "jsonwebtoken";
 import { ethers } from "ethers";
 import User from "./model.js";
+import { resetTodayIncome } from "../../../utils/resetTodayIncome.js";
 // Recursive referral tree (15 levels max)
 async function getReferralTree(userId, level = 1, maxLevel = 15) {
     if (level > maxLevel) return [];
@@ -72,6 +73,8 @@ export const verifySignature = async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: "User not found. Please get nonce first." });
         }
+         // ✅ Reset wallet todayIncome if needed before login response
+        user = await resetTodayIncome(user);
 
         // ✅ same message as signed by frontend
         const message = `Login with wallet. Nonce: ${user.nonce}`;
@@ -160,6 +163,7 @@ export const getWallet = async (req, res) => {
     try {
         const user = await User.findById(req.params.id).select('wallet');
         if (!user) return res.status(404).json({ error: 'user not found' });
+        user = await resetTodayIncome(user);
         return res.json({ wallet: user.wallet });
     } catch (err) {
         console.error(err);
@@ -218,6 +222,8 @@ export const getUserByID = async (req, res) => {
     try {
         const user = await User.findById(req.params.id);
         if (!user) return res.status(404).json({ error: 'user not found' });
+         // ✅ Fallback reset if date changed
+        user = await resetTodayIncome(user);
         const userData = {
             ...user.toObject(), // mongoose document ko plain object me convert karega
             userId: user._id,
@@ -281,5 +287,3 @@ export const getTeamStats = async (req, res) => {
         });
     }
 };
-
-
