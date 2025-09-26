@@ -7,6 +7,11 @@ const transactionSchema = new mongoose.Schema({
     type: { type: String, enum: ['mining', 'referral'], required: true },
     level: { type: Number, default: null }, // referral level (1..15)
     amount: { type: Number, required: true },
+    txHash: { type: String, index: true, unique: false, default: null }, // unique false if on-chain and off-chain both exist
+    fromAddress: String,
+    toAddress: String,
+    blockNumber: Number,
+    confirmations: Number,
     createdAt: { type: Date, default: Date.now }
 });
 
