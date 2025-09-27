@@ -13,47 +13,6 @@ export const miningController = async (req, res) => {
     try {
         console.log(req.body, 'req.bodyreq.body')
         const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
-        console.log(userId, 'userIduserId')
-        console.log(amount, 'miningAmountminingAmount')
-        console.log(miningTime, 'miningTimeminingTime')
-        console.log(feeTxHash, 'feeTxHashfeeTxHash')
-        console.log(walletAddress, 'walletAddresswalletAddress')
-        // Debug log (optional)
-        console.log("REQ BODY ===>", req.body, "amount typeof:", typeof amount);
-
-        // ✅ Individual validations
-        if (!userId) {
-            return res.status(400).json({ error: '❌ userId is required' });
-        }
-
-        if (!walletAddress) {
-            return res.status(400).json({ error: '❌ walletAddress is required' });
-        }
-
-        // amount must be number and > 0
-        const miningAmountNum = Number(amount);
-        if (isNaN(miningAmountNum)) {
-            return res.status(400).json({ error: '❌ amount must be a valid number' });
-        }
-
-        if (miningAmountNum <= 0) {
-            return res.status(400).json({ error: '❌ amount must be greater than 0' });
-        }
-
-        if (!miningTime) {
-            return res.status(400).json({ error: '❌ miningTime is required' });
-        }
-
-        // miningTime valid date check
-        if (isNaN(new Date(miningTime).getTime())) {
-            return res.status(400).json({ error: '❌ miningTime must be a valid date' });
-        }
-
-        if (!feeTxHash) {
-            return res.status(400).json({ error: '❌ feeTxHash is required' });
-        }
-
-
         const miner = await User.findById(userId);
         if (!miner) return res.status(404).json({ error: 'miner not found' });
         // Cooldown check
@@ -175,4 +134,3 @@ export const miningController = async (req, res) => {
         return res.status(500).json({ error: 'internal_server_error', detail: err.message });
     }
 };
-
