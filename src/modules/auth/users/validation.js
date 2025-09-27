@@ -1,16 +1,13 @@
 import Joi from 'joi';
 import MESSAGES from '../../../constants/messages.js';
-//login validations
-export const validateLoginInputs = (data) => {
+//getNonce validations
+export const validateGetNonceInputs = (data) => {
   const Schema = Joi.object({
-    email: Joi.string().email().required().messages({
-      'string.email': MESSAGES?.VALID_MESSAGE('Email'),
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('Email'),
+    walletAddress: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
     }),
-
-    password: Joi.string().min(8).max(30).required().messages({
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('Password'),
-      'string.min': MESSAGES?.MIN_LIMIT_MESSAGE('Password', 8),
+    ref: Joi.string().allow(null, '').messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('referredBy'),
     }),
   });
 
@@ -20,27 +17,54 @@ export const validateLoginInputs = (data) => {
     msg: result?.error ? result?.error.details[0]?.message : null,
   };
 };
-//signup validations
-export const validateSignUpInputs = (data) => {
+
+export const validateVerifySignatureInputs = (data) => {
   const Schema = Joi.object({
-    firstName: Joi.string().min(2).required().messages({
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('First Name'),
-      'string.min': MESSAGES?.MIN_LIMIT_MESSAGE('First Name', 2),
+    walletAddress: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
+    }),
+    signature: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('signature'),
     }),
 
-    lastName: Joi.string().min(2).optional().messages({
-      'string.max': MESSAGES?.MIN_LIMIT_MESSAGE('Last Name', 20),
-    }),
+  });
 
-    email: Joi.string().email().required().messages({
-      'string.email': MESSAGES?.VALID_MESSAGE('Email'),
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('Email'),
+  const result = Schema.validate(data);
+  return {
+    error: result?.error,
+    msg: result?.error ? result?.error.details[0]?.message : null,
+  };
+};
+export const validateReferralsAtLevelInputs = (data) => {
+  const Schema = Joi.object({
+    walletAddress: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
     }),
+    level: Joi.number()
+      .min(1)
+      .max(15)
+      .required()
+      .messages({
+        "number.base": MESSAGES?.MUST_MESSAGE("level", "number"),
+        "number.min": MESSAGES?.MIN_LIMIT_MESSAGE("level", 1),
+        "number.max": MESSAGES?.MAX_LIMIT_MESSAGE("level", 15),
+        "any.required": MESSAGES?.REQUIRED_MESSAGE("level"),
+      }),
+  });
 
-    password: Joi.string().min(8).max(30).required().regex(/[a-z]/).regex(/[A-Z]/).regex(/\d/).regex(/[@$!%*?&]/).messages({
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('Password'),
-      'string.min': MESSAGES?.MIN_LIMIT_MESSAGE('Password', 8),
-      'string.regex': MESSAGES?.PASSWORD_FORMATE_MESSAGE,
+  const result = Schema.validate(data);
+  return {
+    error: result?.error,
+    msg: result?.error ? result?.error.details[0]?.message : null,
+  };
+};
+export const validateUpdateUserImageInputs = (data) => {
+  const Schema = Joi.object({
+    imageUrl: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('imageUrl'),
+    }),
+    userID: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('userID'),
     }),
   });
 
@@ -50,28 +74,10 @@ export const validateSignUpInputs = (data) => {
     msg: result?.error ? result?.error.details[0]?.message : null,
   };
 };
-//forgotPassword validations
-export const validateForgotPasswordInputs = (data) => {
+export const validateGetTeamStatsInputs = (data) => {
   const Schema = Joi.object({
-    email: Joi.string().email().required().messages({
-      'string.email': MESSAGES?.VALID_MESSAGE('Email'),
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('Email'),
-    }),
-  });
-
-  const result = Schema.validate(data);
-  return {
-    error: result?.error,
-    msg: result?.error ? result?.error.details[0]?.message : null,
-  };
-};
-//resetPassword validations
-export const validateResetPasswordInputs = (data) => {
-  const Schema = Joi.object({
-    newPassword: Joi.string().min(8).max(30).required().regex(/[a-z]/).regex(/[A-Z]/).regex(/\d/).regex(/[@$!%*?&]/).messages({
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('New Password'),
-      'string.min': MESSAGES?.MIN_LIMIT_MESSAGE('New Password', 8),
-      'string.regex': MESSAGES?.PASSWORD_FORMATE_MESSAGE,
+    walletAddress: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
     }),
   });
 

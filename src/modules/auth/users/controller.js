@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { ethers } from "ethers";
 import User from "./model.js";
 import { resetTodayIncome } from "../../../utils/resetTodayIncome.js";
+import Messages from "../../../constants/messages.js";
 // Recursive referral tree (15 levels max)
 async function getReferralTree(userId, level = 1, maxLevel = 15) {
     if (level > maxLevel) return [];
@@ -25,20 +26,31 @@ async function getReferralTree(userId, level = 1, maxLevel = 15) {
 // ✅ Step 1: Get Nonce
 export const getNonce = async (req, res) => {
     try {
+        const totalUsers = await User.countDocuments();
+        const isFirstUser = totalUsers === 0;
         const { walletAddress, ref } = req.body;
-        if (!walletAddress) {
-            return res.status(400).json({ message: "Wallet address required" });
+
+        // ✅ Step 1: Dynamic referral validation
+        if (!isFirstUser) {
+            if (!ref || ref === '') {
+                return res.status(400).json({ message: Messages?.REQUIRED_MESSAGE('referredBy') });
+            }
+
+            // ✅ Check if ref is a valid user
+            const refUser = await User.findById(ref);
+            if (!refUser) {
+                return res.status(400).json({ message: Messages?.INVALID_MESSAGE('referredBy') });
+            }
         }
 
-        // ✅ Step 1: Pehle check karo user exist karta hai ya nahi
+        // ✅ Step 2: Pehle check karo user exist karta hai ya nahi
         let user = await User.findOne({ walletAddress });
 
         if (!user) {
-            // ✅ New user create karo
             user = new User({
                 walletAddress,
                 nonce: randomBytes(16).toString("hex"),
-                ...(ref && { referredBy: ref }), // sirf tab set karo jab naya user ho
+                ...(ref && { referredBy: ref }),
             });
 
             await user.save();
@@ -50,7 +62,7 @@ export const getNonce = async (req, res) => {
                 });
             }
         } else {
-            // ✅ Existing user: sirf nonce refresh karo, ref ko touch na karo
+            // ✅ Existing user: sirf nonce refresh karo
             user.nonce = randomBytes(16).toString("hex");
             await user.save();
         }
@@ -58,22 +70,20 @@ export const getNonce = async (req, res) => {
         return res.status(200).json({ nonce: user.nonce });
     } catch (err) {
         console.error("❌ getNonce error:", err);
-        return res.status(500).json({ message: "Server error" });
+        return res.status(500).json({ message: Messages?.SERVER_ERROR_MESSAGE });
     }
 };
+
 
 // ✅ Step 2: Verify Signature
 export const verifySignature = async (req, res) => {
     try {
-        const { walletAddress, signature, nonce } = req.body;
-        if (!walletAddress || !signature) {
-            return res.status(400).json({ message: "Wallet & signature required" });
-        }
+        const { walletAddress, signature } = req.body;
         let user = await User.findOne({ walletAddress });
         if (!user) {
-            return res.status(404).json({ message: "User not found. Please get nonce first." });
+            return res.status(404).json({ message: Messages?.USER_NOT_EXIST_MESSAGE });
         }
-         // ✅ Reset wallet todayIncome if needed before login response
+        // ✅ Reset wallet todayIncome if needed before login response
         user = await resetTodayIncome(user);
 
         // ✅ same message as signed by frontend
@@ -82,7 +92,7 @@ export const verifySignature = async (req, res) => {
         // ✅ recover address
         const recoveredAddress = ethers.verifyMessage(message, signature);
         if (recoveredAddress.toLowerCase() !== walletAddress.toLowerCase()) {
-            return res.status(401).json({ message: "Invalid signature" });
+            return res.status(401).json({ message: Messages?.INVALID_MESSAGE('signature') });
         }
 
         // ✅ issue JWT
@@ -115,9 +125,11 @@ export const verifySignature = async (req, res) => {
         });
     } catch (err) {
         console.error("❌ verifySignature error:", err);
-        return res.status(500).json({ message: "Server error" });
+        return res.status(500).json({ message: Messages?.SERVER_ERROR_MESSAGE });
     }
 };
+
+
 // Get referrals of a specific user at a specific level
 export const getReferralsAtLevel = async (req, res) => {
 
@@ -125,18 +137,12 @@ export const getReferralsAtLevel = async (req, res) => {
         const { walletAddress, level } = req.body;
         const targetLevel = parseInt(level);
         console.log(walletAddress, level, 'walletAddress, level1111111')
-        if (!walletAddress || isNaN(targetLevel)) {
-            return res.status(400).json({ message: "walletAddress and level are required" });
-        }
-        if (targetLevel < 1 || targetLevel > 15) {
-            return res.status(400).json({ message: "Level must be between 1 and 15" });
-        }
 
         // Find root user by walletAddress
         const rootUser = await User.findOne({ walletAddress });
         console.log("Root User:", rootUser);
         if (!rootUser) {
-            return res.status(404).json({ message: "User not found" });
+            return res.status(404).json({ message: Messages?.USER_NOT_EXIST_MESSAGE });
         }
 
         let currentLevelUsers = [rootUser._id];
@@ -155,39 +161,34 @@ export const getReferralsAtLevel = async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Server error" });
+        res.status(500).json({ message: Messages?.SERVER_ERROR_MESSAGE });
     }
 };
-// ✅ Example Protected Route
+
+// ✅ Get wallet details
 export const getWallet = async (req, res) => {
     try {
-        const user = await User.findById(req.params.id).select('wallet');
-        if (!user) return res.status(404).json({ error: 'user not found' });
+        let id = req.params.id;
+        if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
+        const user = await User.findById(id).select('wallet');
+        if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
         user = await resetTodayIncome(user);
         return res.json({ wallet: user.wallet });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ error: 'server_error' });
+        return res.status(500).json({ error: Messages?.SERVER_ERROR_MESSAGE });
     }
 };
 export const updateUserImage = async (req, res) => {
     try {
         const { imageUrl, userID } = req.body;
 
-        // ✅ Input Validation
-        if (!imageUrl || !userID) {
-            return res.status(400).json({
-                success: false,
-                message: "Both imageUrl and userID are required",
-            });
-        }
-
         // ✅ Fetch User
         const user = await User.findById(userID);
         if (!user) {
             return res.status(404).json({
                 success: false,
-                message: "User not found",
+                message: Messages?.NOT_FOUND_MESSAGE('User'),
             });
         }
 
@@ -204,7 +205,7 @@ export const updateUserImage = async (req, res) => {
         console.error("Error updating user image:", error);
         return res.status(500).json({
             success: false,
-            message: "Internal server error",
+            message: Messages?.SERVER_ERROR_MESSAGE,
         });
     }
 };
@@ -220,9 +221,11 @@ export const getProfile = async (req, res) => {
 };
 export const getUserByID = async (req, res) => {
     try {
-        let user = await User.findById(req.params.id);
-        if (!user) return res.status(404).json({ error: 'user not found' });
-         // ✅ Fallback reset if date changed
+        let id = req.params.id;
+        if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
+        let user = await User.findById(id);
+        if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
+        // ✅ Fallback reset if date changed
         user = await resetTodayIncome(user);
         const userData = {
             ...user.toObject(), // mongoose document ko plain object me convert karega
@@ -238,18 +241,11 @@ export const getUserByID = async (req, res) => {
 export const getTeamStats = async (req, res) => {
     try {
         const { walletAddress } = req.body;
-        if (!walletAddress) {
-            return res.status(400).json({
-                success: false,
-                message: "walletAddress is required"
-            });
-        }
-
         const rootUser = await User.findOne({ walletAddress });
         if (!rootUser) {
             return res.status(404).json({
                 success: false,
-                message: "User not found"
+                message: Messages?.USER_NOT_EXIST_MESSAGE,
             });
         }
 
@@ -283,7 +279,7 @@ export const getTeamStats = async (req, res) => {
         console.error(err);
         return res.status(500).json({
             success: false,
-            message: "Server error"
+            message: Messages?.SERVER_ERROR_MESSAGE,
         });
     }
 };

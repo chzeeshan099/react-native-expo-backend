@@ -1,6 +1,6 @@
 const Messages = {
     USER_ALREADY_EXIST_MESSAGE: "Oh dear! It seems like this user email or username already exists. Please try a different one.",
-    USER_NOT_EXIST_MESSAGE: "Oh dear! It seems like this user email or username not exists. Please try a different one.",
+    USER_NOT_EXIST_MESSAGE: "Oh User not Found.",
     Error_VERIFICATION_EMAIL_MESSAGE: "Error sending verification email.",
     EMAIL_ALREADY_VERIFIED_MESSAGE: "Email already verified.",
     USER_REGISTERED_MESSAGE: "User registered. Please verify your email.",
@@ -18,10 +18,12 @@ const Messages = {
     VALID_MESSAGE: (name) => `Please Provide Valid ${name}.`,
     ROUTE_NOT_FOUND_MESSAGE: "The requested route does not exist.",
     NOT_FOUND_MESSAGE: (name) => `${name} is not found.`,
+    INVALID_MESSAGE: (name) => `Invalid ${name}.`,
     REQUIRED_MESSAGE: (name) => `${name} is required.`,
     NOT_ALLOW_MESSAGE: (action, name) => `You are not allow to ${action} this ${name}.`,
-    MIN_LIMIT_MESSAGE: (name, limit) => `${name} Minimum length should be ${limit} digits.`,
-    MAX_LIMIT_MESSAGE: (name, limit) => `${name} Maximum length should not exceed ${limit} digits.`,
+    MIN_LIMIT_MESSAGE: (name, limit) => `${name} must be at least ${limit}.`,
+    MAX_LIMIT_MESSAGE: (name, limit) => `${name} must be at last ${limit}.`,
+    MUST_MESSAGE: (name, name2) => `${name} must be a ${name2}`,
 
     // File Upload Messages
     FILE_UPLOAD_SUCCESS: 'File uploaded successfully',
