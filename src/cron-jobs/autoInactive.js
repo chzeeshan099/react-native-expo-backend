@@ -8,6 +8,7 @@ import { io } from '../server.js';
 // Format: '*/5 * * * *' → every 5 minutes
 cron.schedule("*/5 * * * *", async () => {
     try {
+        const MINING_COOLDOWN_MINUTES = 1;
         console.log("🕒 Cron job triggered at:", new Date().toISOString());
         const now = new Date();
         const activeUsers = await User.find({ status: "active" });
