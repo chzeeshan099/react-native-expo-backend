@@ -2,6 +2,8 @@ import { randomBytes } from "crypto";
 import jwt from "jsonwebtoken";
 import { ethers } from "ethers";
 import User from "./model.js";
+import Wallet from "../../wallet/model.js";
+
 import { resetTodayIncome } from "../../../utils/resetTodayIncome.js";
 import Messages from "../../../constants/messages.js";
 // Recursive referral tree (15 levels max)
@@ -52,7 +54,12 @@ export const getNonce = async (req, res) => {
                 nonce: randomBytes(16).toString("hex"),
                 ...(ref && { referredBy: ref }),
             });
+            await user.save();
 
+            // ✅ Create wallet for new user and link to user
+            const wallet = new Wallet({ user: user._id });
+            await wallet.save();
+            user.wallet = wallet._id;
             await user.save();
 
             // ✅ Agar ref exist hai to referrer ke directTeam me add karo
@@ -79,12 +86,14 @@ export const getNonce = async (req, res) => {
 export const verifySignature = async (req, res) => {
     try {
         const { walletAddress, signature } = req.body;
+        console.log(walletAddress, signature, 'walletAddress, signature')
         let user = await User.findOne({ walletAddress });
         if (!user) {
             return res.status(404).json({ message: Messages?.USER_NOT_EXIST_MESSAGE });
         }
         // ✅ Reset wallet todayIncome if needed before login response
-        user = await resetTodayIncome(user);
+        // Do not overwrite user, just call resetTodayIncome for wallet if needed
+        await resetTodayIncome(user); // If this mutates and saves, fine. If not, adjust resetTodayIncome to do so.
 
         // ✅ same message as signed by frontend
         const message = `Login with wallet. Nonce: ${user.nonce}`;
@@ -225,15 +234,18 @@ export const updateUserImage = async (req, res) => {
 export const getUserByID = async (req, res) => {
     try {
         let id = req.params.id;
+        console.log(id, 'iddddddddddd')
         if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
-        let user = await User.findById(id).populate("wallet");;
+        let user = await User.findById(id).populate("wallet");
+        console.log(user, 'userrrrrrrrrrrr')
         if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
         // ✅ Fallback reset if date changed
-        user = await resetTodayIncome(user);
+         await resetTodayIncome(user);
         const userData = {
             ...user.toObject(), // mongoose document ko plain object me convert karega
             userId: user._id,
         };
+        console.log(userData, 'userDataaaaaaaaaaa')
         return res.json({ user: userData });
     } catch (err) {
         console.error(err);

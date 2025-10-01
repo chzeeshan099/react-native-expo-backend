@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema(
       default: null
     },
     directTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }],
+    wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet', unique: true, sparse: true }, // linked wallet
   },
   { timestamps: true }
 );
