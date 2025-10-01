@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './modules/auth/users/router.js';
 import stackingRoutes from './modules/stacking/router.js';
+import plansRoutes from './modules/binary/plans/router.js';
 import Messages from './constants/messages.js';
 
 
@@ -12,6 +13,7 @@ app.use(express.json());
 // ✅ Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/stacking', stackingRoutes);
+app.use('/api/binary/plans', plansRoutes);
 
 
 // ✅ Global error handler — always LAST

@@ -1,4 +1,6 @@
-import Plan from "./model.js";
+import Plan from "./Plan_model.js";
+import UserPlan from "./UserPlan_model.js";
+import Wallet from "../../wallet/model.js";
 
 const plans = [
   { name: 'Beginner', teamMembers: 2, totalIncome: 10, upgrade: 10, netProfit: 0, loss: 0, directMembers: 0 },
@@ -18,7 +20,7 @@ const plans = [
   { name: 'Creator', teamMembers: 32768, totalIncome: 2684354560, upgrade: 163840, netProfit: 2684190720, loss: 0, directMembers: 40 }
 ];
 
-
+// save planes in db
 export const seedPlansIfEmpty = async () => {
     const count = await Plan.countDocuments();
     if (count === 0) {
@@ -27,4 +29,70 @@ export const seedPlansIfEmpty = async () => {
     } else {
         console.log("ℹ️ Plans already exist, skipping seed");
     }
+};
+
+
+// get all planes  
+export const getAllPlans = async (req, res) => {
+  try {
+    const { userId } = req.query; // 👈 frontend se bhejna hoga
+
+    // ✅ Get all plans
+    const plans = await Plan.find().sort({ totalIncome: 1 });
+
+    let userPlans = [];
+    if (userId) {
+      userPlans = await UserPlan.find({ user: userId }).select("plan");
+      userPlans = userPlans.map(up => up.plan.toString());
+    }
+
+    // ✅ attach purchased info
+    const response = plans.map(plan => ({
+      ...plan.toObject(),
+      isPurchased: userPlans.includes(plan._id.toString())
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "All plans fetched",
+      data: response
+    });
+
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+
+
+// ✅ Buy a plan
+export const buyPlan = async (req, res) => {
+  try {
+    const { userId, planId } = req.body;
+
+    const plan = await Plan.findById(planId);
+    if (!plan) return res.status(404).json({ success: false, message: "Plan not found" });
+
+    const wallet = await Wallet.findOne({ user: userId });
+    if (!wallet || wallet.balance < plan.upgrade) {
+      return res.status(400).json({ success: false, message: "Insufficient balance" });
+    }
+
+    // Deduct balance
+    wallet.balance -= plan.upgrade;
+    await wallet.save();
+
+    // Save user plan
+    const userPlan = await UserPlan.create({
+      user: userId,
+      plan: plan._id,
+      status: "active",
+    });
+
+    return res.json({ success: true, message: "Plan purchased successfully", userPlan });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
 };
