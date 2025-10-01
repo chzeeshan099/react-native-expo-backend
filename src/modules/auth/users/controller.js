@@ -166,19 +166,31 @@ export const getReferralsAtLevel = async (req, res) => {
 };
 
 // ✅ Get wallet details
+// ✅ Get wallet details
 export const getWallet = async (req, res) => {
     try {
-        let id = req.params.id;
-        if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
-        const user = await User.findById(id).select('wallet');
-        if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
-        user = await resetTodayIncome(user);
+        const id = req.params.id;
+        if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE("userID") }); }
+
+        // 👉 user ke sath wallet populate karna
+        let user = await User.findById(id).populate("wallet");
+
+        if (!user) {
+            return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
+        }
+
+        // ✅ wallet resetTodayIncome me bhejna (user nahi)
+        if (user.wallet) {
+            user.wallet = await resetTodayIncome(user.wallet);
+        }
+
         return res.json({ wallet: user.wallet });
     } catch (err) {
         console.error(err);
         return res.status(500).json({ error: Messages?.SERVER_ERROR_MESSAGE });
     }
 };
+
 export const updateUserImage = async (req, res) => {
     try {
         const { imageUrl, userID } = req.body;
@@ -209,21 +221,12 @@ export const updateUserImage = async (req, res) => {
         });
     }
 };
-export const getProfile = async (req, res) => {
-    try {
-        return res.json({
-            message: "Protected route access granted!",
-            user: req.user,
-        });
-    } catch (err) {
-        return res.status(500).json({ message: "Server error" });
-    }
-};
+
 export const getUserByID = async (req, res) => {
     try {
         let id = req.params.id;
         if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
-        let user = await User.findById(id);
+        let user = await User.findById(id).populate("wallet");;
         if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
         // ✅ Fallback reset if date changed
         user = await resetTodayIncome(user);
@@ -238,48 +241,13 @@ export const getUserByID = async (req, res) => {
     }
 };
 
-export const getTeamStats = async (req, res) => {
+export const getProfile = async (req, res) => {
     try {
-        const { walletAddress } = req.body;
-        const rootUser = await User.findOne({ walletAddress });
-        if (!rootUser) {
-            return res.status(404).json({
-                success: false,
-                message: Messages?.USER_NOT_EXIST_MESSAGE,
-            });
-        }
-
-        let currentLevelUsers = [rootUser._id];
-        let communityCount = 0;
-        let directTeamCount = 0;
-
-        for (let i = 1; i <= 15; i++) {
-            const users = await User.find({ referredBy: { $in: currentLevelUsers } });
-
-            if (i === 1) {
-                directTeamCount = users.length;
-            }
-
-            communityCount += users.length;
-
-            currentLevelUsers = users.map(u => u._id);
-            if (currentLevelUsers.length === 0) break;
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Fetch data successfully",
-            data: {
-                directTeam: directTeamCount,
-                communitySize: communityCount
-            }
+        return res.json({
+            message: "Protected route access granted!",
+            user: req.user,
         });
-
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({
-            success: false,
-            message: Messages?.SERVER_ERROR_MESSAGE,
-        });
+        return res.status(500).json({ message: "Server error" });
     }
 };

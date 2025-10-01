@@ -74,16 +74,4 @@ export const validateUpdateUserImageInputs = (data) => {
     msg: result?.error ? result?.error.details[0]?.message : null,
   };
 };
-export const validateGetTeamStatsInputs = (data) => {
-  const Schema = Joi.object({
-    walletAddress: Joi.string().required().messages({
-      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
-    }),
-  });
 
-  const result = Schema.validate(data);
-  return {
-    error: result?.error,
-    msg: result?.error ? result?.error.details[0]?.message : null,
-  };
-};

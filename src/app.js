@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import authRoutes from './modules/auth/users/router.js';
-import miningRoutes from './modules/mining/router.js';
+import stackingRoutes from './modules/stacking/router.js';
 import Messages from './constants/messages.js';
 
 
@@ -11,7 +11,7 @@ app.use(express.json());
 
 // ✅ Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/mining', miningRoutes);
+app.use('/api/stacking', stackingRoutes);
 
 
 // ✅ Global error handler — always LAST

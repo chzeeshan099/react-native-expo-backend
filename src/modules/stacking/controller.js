@@ -13,7 +13,7 @@ export const miningController = async (req, res) => {
     try {
         console.log(req.body, 'req.bodyreq.body')
         const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
-        const miner = await User.findById(userId);
+        const miner = await User.findById(userId).populate("wallet");
         if (!miner) return res.status(404).json({ error: 'miner not found' });
         // Cooldown check
         const now = new Date(miningTime);
@@ -132,5 +132,51 @@ export const miningController = async (req, res) => {
     } catch (err) {
         console.error('Mining error:', err);
         return res.status(500).json({ error: 'internal_server_error', detail: err.message });
+    }
+};
+////////////////////////////////////////////////////////////////////////////////////////////
+export const getTeamStats = async (req, res) => {
+    try {
+        const { walletAddress } = req.body;
+        const rootUser = await User.findOne({ walletAddress });
+        if (!rootUser) {
+            return res.status(404).json({
+                success: false,
+                message: Messages?.USER_NOT_EXIST_MESSAGE,
+            });
+        }
+
+        let currentLevelUsers = [rootUser._id];
+        let communityCount = 0;
+        let directTeamCount = 0;
+
+        for (let i = 1; i <= 15; i++) {
+            const users = await User.find({ referredBy: { $in: currentLevelUsers } });
+
+            if (i === 1) {
+                directTeamCount = users.length;
+            }
+
+            communityCount += users.length;
+
+            currentLevelUsers = users.map(u => u._id);
+            if (currentLevelUsers.length === 0) break;
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Fetch data successfully",
+            data: {
+                directTeam: directTeamCount,
+                communitySize: communityCount
+            }
+        });
+
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({
+            success: false,
+            message: Messages?.SERVER_ERROR_MESSAGE,
+        });
     }
 };

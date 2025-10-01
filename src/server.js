@@ -1,4 +1,6 @@
 import dotenv from 'dotenv';
+import './cron-jobs/autoInactive.js';
+import './cron-jobs/resetTodayIncome.js';
 import connectDB from './config/db.js';
 import app from './app.js';
 import http from 'http';
