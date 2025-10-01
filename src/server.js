@@ -5,6 +5,7 @@ import connectDB from './config/db.js';
 import app from './app.js';
 import http from 'http';
 import { Server } from 'socket.io';
+import { seedPlansIfEmpty } from './modules/binary/plans/controller.js';
 
 dotenv.config();
 connectDB();
@@ -34,6 +35,7 @@ io.on('connection', (socket) => {
 
 // STEP 4: HTTP + WebSocket dono ke liye listen
 export { io };
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
   console.log(`🚀 Server is running on port ${PORT}`);
+   await seedPlansIfEmpty(); // ✅ auto-run once
 });
