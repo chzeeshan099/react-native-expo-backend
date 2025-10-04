@@ -57,7 +57,10 @@ export async function handleBuyPlan({ userId, planId, clientAmount, paymentId = 
     const existing = await UserPlan.findOne({ userId, planId }).session(session);
     if (existing) throw new Error('User already purchased this plan');
 
-    // place user into binary tree
+
+    // Set user's currentBinaryPlan to this plan
+    user.currentBinaryPlan = plan._id;
+    await user.save({ session });
 
     // Add user to referrer's binaryDirectTeam if referredBy exists
     if (user.referredBy) {

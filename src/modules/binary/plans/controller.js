@@ -10,9 +10,23 @@ import { handleBuyPlan } from "../service.js";
 export const getAllPlans = async (req, res) => {
   try {
     console.log("Fetching all plans...");
+    const userId = req.params.userId;
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "userId query parameter is required" });
+    }
     const plans = await Plan.find().sort({ level: 1 });
-    console.log("✅ Fetched all plans:", plans);
-    res.json({ success: true, plans });
+    let purchasedPlanIds = [];
+    if (userId) {
+      const userPlans = await UserPlan.find({ userId }).select('planId');
+      purchasedPlanIds = userPlans.map(up => up.planId.toString());
+    }
+    // Add isPurchased flag to each plan
+    const plansWithStatus = plans.map(plan => ({
+      ...plan.toObject(),
+      isPurchased: purchasedPlanIds.includes(plan._id.toString())
+    }));
+    console.log("✅ Fetched all plans:", plansWithStatus);
+    res.json({ success: true, plans: plansWithStatus });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

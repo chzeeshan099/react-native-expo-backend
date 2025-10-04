@@ -5,7 +5,7 @@ import { validateBuyPlansInputs } from "./validation.js";
 
 const router = express.Router();
 
-router.get("/getAllPlans", getAllPlans); 
+router.get("/getAllPlans/:userId", getAllPlans); 
 router.post("/buy/:userId", buyPlan); 
 // router.post("/buy/:userId",validateRequest(validateBuyPlansInputs, "buyPlans"), buyPlan); 
 
