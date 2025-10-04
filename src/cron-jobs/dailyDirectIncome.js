@@ -31,10 +31,16 @@ cron.schedule('*/2 * * * *', async () => {
                 if (user.directTeam && user.directTeam.length >= 1) {
                     if (released < levelIncome) {
                         const toRelease = Math.min(2, levelIncome - released);
-                        wallet.balance = (wallet.balance || 0) + toRelease;
-                        wallet.transactions.push({ type: 'direct_daily', amount: toRelease, level: lvl, date: new Date() });
-                        await wallet.save();
-                        console.log(`✅ $${toRelease} released to user ${user._id} (level ${lvl})`);
+                        // Only release if binaryIncome is available
+                        if ((wallet.binaryIncome || 0) >= toRelease) {
+                            wallet.balance = (wallet.balance || 0) + toRelease;
+                            wallet.binaryIncome = (wallet.binaryIncome || 0) - toRelease;
+                            wallet.transactions.push({ type: 'direct_daily', amount: toRelease, level: lvl, date: new Date() });
+                            await wallet.save();
+                            console.log(`✅ $${toRelease} released to user ${user._id} (level ${lvl}) from binaryIncome`);
+                        } else {
+                            console.log(`⚠️ Not enough binaryIncome to release $${toRelease} for user ${user._id} (level ${lvl})`);
+                        }
                     }
                 } else {
                     // If not fulfilled, add to lossIncome

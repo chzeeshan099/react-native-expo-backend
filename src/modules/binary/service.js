@@ -164,7 +164,7 @@ async function distributeIncome(position, amount, session) {
       wallet = await Wallet.create([{ userId: parent.userId, balance: 0, transactions: [] }], { session });
       wallet = wallet[0];
     }
-    wallet.balance = (wallet.balance || 0) + amount;
+    wallet.binaryIncome = (wallet.binaryIncome || 0) + amount;
     wallet.transactions.push({ type: 'profit', amount, date: new Date() });
     await wallet.save({ session });
 
