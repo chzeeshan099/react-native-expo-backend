@@ -17,6 +17,7 @@ const walletSchema = new mongoose.Schema({
     totalWithdraw: { type: Number, default: 0.00 },
     binaryIncome: { type: Number, default: 0.00 },
     gamingIncome: { type: Number, default: 0.00 },
+    lossIncome: { type: Number, default: 0.00 }, // Missed income due to direct member condition not fulfilled
     todayIncomeDate: { type: Date, default: () => new Date() },
     transactions: [txSchema]
 }, { timestamps: true });
