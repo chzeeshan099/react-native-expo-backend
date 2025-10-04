@@ -1,9 +1,12 @@
 import express from "express";
 import { getAllPlans, buyPlan } from "./controller.js";
+import { validateRequest } from "../../../middleware/validateRequest.js";
+import { validateBuyPlansInputs } from "./validation.js";
 
 const router = express.Router();
 
 router.get("/getAllPlans", getAllPlans); 
-router.post("/buy", buyPlan); 
+router.post("/buy/:userId", buyPlan); 
+// router.post("/buy/:userId",validateRequest(validateBuyPlansInputs, "buyPlans"), buyPlan); 
 
 export default router;

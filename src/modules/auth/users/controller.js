@@ -118,6 +118,7 @@ export const verifySignature = async (req, res) => {
 
         // ✅ refresh nonce
         user.nonce = randomBytes(16).toString("hex");
+        user.token = token;
         await user.save();
         // ✅ get 15-level referral tree
         const referralTree = await getReferralTree(user._id);

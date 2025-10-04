@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
-
+const txSchema = new mongoose.Schema({
+    type: { type: String, enum: ['upgrade', 'profit', 'direct', 'binary_match', 'credit'], required: true },
+    amount: { type: Number, required: true },
+    date: { type: Date, default: Date.now },
+    meta: { type: Object, default: {} }
+});
 // Wallet.js
 const walletSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true },
@@ -13,6 +18,7 @@ const walletSchema = new mongoose.Schema({
     binaryIncome: { type: Number, default: 0.00 },
     gamingIncome: { type: Number, default: 0.00 },
     todayIncomeDate: { type: Date, default: () => new Date() },
+    transactions: [txSchema]
 }, { timestamps: true });
 
 export default mongoose.model('Wallet', walletSchema);

@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    token: String, // JWT token
     directTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }],
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet', unique: true, sparse: true }, // linked wallet
   },

@@ -5,7 +5,10 @@ import connectDB from './config/db.js';
 import app from './app.js';
 import http from 'http';
 import { Server } from 'socket.io';
-import { seedPlansIfEmpty } from './modules/binary/plans/controller.js';
+// import Plan from './modules/binary/plans/Plan_model.js';
+// import { generatePlans } from './modules/binary/plans/seedPlans.js';
+import { reseedPlans } from './modules/binary/plans/seedPlans.js';
+
 
 dotenv.config();
 connectDB();
@@ -37,5 +40,5 @@ io.on('connection', (socket) => {
 export { io };
 server.listen(PORT, async () => {
   console.log(`🚀 Server is running on port ${PORT}`);
-   await seedPlansIfEmpty(); // ✅ auto-run once
-});
+  await reseedPlans(); // 🔹 Auto seed your plans here});
+})
