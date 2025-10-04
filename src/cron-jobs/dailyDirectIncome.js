@@ -28,7 +28,7 @@ cron.schedule('*/2 * * * *', async () => {
                     .filter(tx => tx.type === 'loss_daily' && tx.level === lvl)
                     .reduce((sum, tx) => sum + (tx.amount || 0), 0);
                 // If direct member condition fulfilled
-                if (user.directTeam && user.directTeam.length >= 1) {
+                if (user.binaryDirectTeam && user.binaryDirectTeam.length >= 1) {
                     if (released < levelIncome) {
                         const toRelease = Math.min(2, levelIncome - released);
                         // Only release if binaryIncome is available

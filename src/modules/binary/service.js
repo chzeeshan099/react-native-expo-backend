@@ -58,6 +58,15 @@ export async function handleBuyPlan({ userId, planId, clientAmount, paymentId = 
     if (existing) throw new Error('User already purchased this plan');
 
     // place user into binary tree
+
+    // Add user to referrer's binaryDirectTeam if referredBy exists
+    if (user.referredBy) {
+      await UserModel.findByIdAndUpdate(
+        user.referredBy,
+        { $addToSet: { binaryDirectTeam: user._id } },
+        { session }
+      );
+    }
     const position = await getNextPosition(session); // returns integer position
     const binaryEntry = await BinaryUser.create([{
       userId,

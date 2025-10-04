@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema(
     },
     token: String, // JWT token
     directTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }],
+    binaryDirectTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }], // Binary phase direct members
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet', unique: true, sparse: true }, // linked wallet
   },
   { timestamps: true }
