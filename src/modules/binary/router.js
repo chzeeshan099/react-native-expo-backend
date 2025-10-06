@@ -8,6 +8,6 @@ const router = express.Router();
 router.use("/plans", planRoutes);
 
 // Tree API
-router.get("/tree", getBinaryTree);
+router.get("/tree/:userId", getBinaryTree);
 
 export default router;

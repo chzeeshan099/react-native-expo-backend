@@ -1,32 +1,36 @@
 import BinaryUser from "./model.js";
 
-// Recursive function
-async function buildTree(user, depth = 3) {
+// Recursive function to build tree in your desired format
+async function buildTree(user, depth = 15) {
   if (!user || depth === 0) return null;
 
   const left = await BinaryUser.findOne({ position: user.position * 2 });
   const right = await BinaryUser.findOne({ position: user.position * 2 + 1 });
 
   return {
-    id: user._id,
-    userId: user.userId,
-    level: user.level,
-    position: user.position,
-    children: [
-      await buildTree(left, depth - 1),
-      await buildTree(right, depth - 1)
-    ]
+    id: user._id, // 👈 ye tumhare sampleData jesa hy
+    children: (
+      await Promise.all([
+        buildTree(left, depth - 1),
+        buildTree(right, depth - 1),
+      ])
+    ).filter(Boolean),
   };
 }
 
-// API: get tree from root or any user
+// 🌳 API: get subtree by userId (depth fixed = 15)
 export const getBinaryTree = async (req, res) => {
   try {
-    const { rootPosition = 1, depth = 3 } = req.query;
-    const rootUser = await BinaryUser.findOne({ position: rootPosition });
-    if (!rootUser) return res.status(404).json({ success: false, error: "Root not found" });
+    const { userId } = req.query;
+    if (!userId)
+      return res.status(400).json({ success: false, error: "userId is required" });
 
-    const tree = await buildTree(rootUser, Number(depth));
+    const user = await BinaryUser.findOne({ userId });
+    if (!user)
+      return res.status(404).json({ success: false, error: "User not found" });
+
+    const tree = await buildTree(user, 15);
+
     res.json({ success: true, tree });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
