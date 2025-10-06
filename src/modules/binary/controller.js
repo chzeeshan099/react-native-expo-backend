@@ -21,7 +21,7 @@ async function buildTree(user, depth = 15) {
 // 🌳 API: get subtree by userId (depth fixed = 15)
 export const getBinaryTree = async (req, res) => {
   try {
-    const { userId } = req.query;
+    const  userId  = req.params.userId;
     if (!userId)
       return res.status(400).json({ success: false, error: "userId is required" });
 
