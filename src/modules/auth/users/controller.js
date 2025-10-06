@@ -242,10 +242,15 @@ export const getUserByID = async (req, res) => {
         if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
         // ✅ Fallback reset if date changed
          await resetTodayIncome(user);
-        const userData = {
-            ...user.toObject(), // mongoose document ko plain object me convert karega
-            userId: user._id,
-        };
+         // Convert mongoose document to plain object
+          let userData = user.toObject();
+
+          // ✅ Remove sensitive fields (nonce, token, etc.)
+           delete userData.nonce;
+           delete userData.token;
+
+    // ✅ Add userId field
+    userData.userId = user._id;
         console.log(userData, 'userDataaaaaaaaaaa')
         return res.json({ user: userData });
     } catch (err) {

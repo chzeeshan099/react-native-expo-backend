@@ -1,14 +1,17 @@
 import BinaryUser from "./model.js";
+import mongoose from "mongoose";
 
 // Recursive function to build tree in your desired format
-async function buildTree(user, depth = 15) {
-  if (!user || depth === 0) return null;
+async function buildTree(binaryUser, depth = 15) {
+  if (!binaryUser || depth === 0) return null;
 
-  const left = await BinaryUser.findOne({ position: user.position * 2 });
-  const right = await BinaryUser.findOne({ position: user.position * 2 + 1 });
+  const left = await BinaryUser.findOne({ position: binaryUser.position * 2 });
+  const right = await BinaryUser.findOne({ position: binaryUser.position * 2 + 1 });
 
+  // Return the actual user id (userId field) instead of the BinaryUser document _id
   return {
-    id: user._id, // 👈 ye tumhare sampleData jesa hy
+    id: binaryUser.userId ? binaryUser.userId.toString() : binaryUser._id.toString(),
+    position: binaryUser.position,
     children: (
       await Promise.all([
         buildTree(left, depth - 1),
@@ -21,15 +24,22 @@ async function buildTree(user, depth = 15) {
 // 🌳 API: get subtree by userId (depth fixed = 15)
 export const getBinaryTree = async (req, res) => {
   try {
-    const  userId  = req.params.userId;
-    if (!userId)
+    const userIdParam = req.params.userId;
+    if (!userIdParam)
       return res.status(400).json({ success: false, error: "userId is required" });
 
-    const user = await BinaryUser.findOne({ userId });
-    if (!user)
-      return res.status(404).json({ success: false, error: "User not found" });
+    // Try to find BinaryUser by the referenced userId first (common case)
+    let root = await BinaryUser.findOne({ userId: userIdParam });
 
-    const tree = await buildTree(user, 15);
+    // If not found, try treating the param as a BinaryUser document _id
+    if (!root && mongoose.Types.ObjectId.isValid(userIdParam)) {
+      root = await BinaryUser.findById(userIdParam);
+    }
+
+    if (!root)
+      return res.status(404).json({ success: false, error: "Binary user not found" });
+
+    const tree = await buildTree(root, 15);
 
     res.json({ success: true, tree });
   } catch (err) {
