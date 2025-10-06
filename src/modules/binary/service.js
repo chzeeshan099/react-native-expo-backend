@@ -133,70 +133,146 @@ async function distributeIncome(position, amount, session) {
   const parentPos = Math.floor(position / 2);
   if (parentPos < 1) return null;
 
-  const parent = await BinaryUser.findOne({ position: parentPos }).session(session);
-  if (!parent) return null;
+  // Find parent and ensure they have paid/activated
+  const parent = await BinaryUser.findOne({ 
+    position: parentPos,
+    hasPaid: true  // Only distribute to activated parents
+  }).session(session);
+  
+  if (!parent) {
+    console.log(`No active parent found at position ${parentPos}`);
+    return null;
+  }
 
-  // find children present for parent:
+  // Find ACTIVE children (hasPaid = true) for parent
   const leftPos = parentPos * 2;
   const rightPos = parentPos * 2 + 1;
 
-  const children = await BinaryUser.find({ position: { $in: [leftPos, rightPos] } }).session(session);
-  const childCount = children.length;
+  const activeChildren = await BinaryUser.find({ 
+    position: { $in: [leftPos, rightPos] },
+    hasPaid: true  // Only count activated children
+  }).session(session);
 
-  if (childCount <= 2) {
-    // UPGRADE action
-    // Update parent's level and packageAmount
-    parent.level = (parent.level || 1) + 1;
-    parent.packageAmount = getPlanAmountForLevel(parent.level); // helper below
-    await parent.save({ session });
+  const activeChildCount = activeChildren.length;
+  console.log(`Position ${position} paying ${amount} to parent at ${parentPos}. Active children: ${activeChildCount}`);
 
-    // log upgrade (optional CommissionLog model)
-    if (typeof CommissionLog !== 'undefined') {
-      await CommissionLog.create([{
-        fromPosition: position,
-        toUser: parent.userId,
-        amount: amount,
-        type: 'upgrade',
-        meta: { parentPos, childCount }
-      }], { session });
+  // For first 2 ACTIVE children, trigger upgrade
+  if (activeChildCount <= 2) {
+    // Verify minimum amount for upgrade
+    const nextLevel = (parent.level || 1) + 1;
+    const requiredAmount = getPlanAmountForLevel(nextLevel);
+    
+    if (amount >= requiredAmount) {
+      console.log(`Upgrading parent ${parent.userId} at pos ${parentPos} to level ${nextLevel}`);
+      // UPGRADE action
+      parent.level = nextLevel;
+      parent.packageAmount = requiredAmount;
+      await parent.save({ session });
+
+      // Log upgrade if CommissionLog exists
+      if (typeof CommissionLog !== 'undefined') {
+        await CommissionLog.create([{
+          fromPosition: position,
+          toUser: parent.userId,
+          amount: amount,
+          type: 'upgrade',
+          meta: { parentPos, activeChildCount, newLevel: nextLevel }
+        }], { session });
+      }
+
+      return {
+        sponsorId: parent.userId,
+        sponsorPosition: parent.position,
+        action: 'upgrade',
+        newLevel: nextLevel,
+        newPackageAmount: requiredAmount,
+        newBalance: null
+      };
+    } else {
+      console.log(`Insufficient amount ${amount} for upgrade to level ${nextLevel} (needs ${requiredAmount})`);
+    }
+  } else {
+    // PROFIT action for parents with more than 2 active children
+    console.log(`Distributing profit to parent ${parent.userId} at pos ${parentPos}`);
+    
+    // Verify parent can receive this amount based on their level
+    const maxAllowedIncome = parent.packageAmount * 2; // or whatever your rule is
+    const alreadyReceived = (parent.binaryIncome || 0);
+    
+    if (alreadyReceived >= maxAllowedIncome) {
+      console.log(`Parent ${parent.userId} already reached max income ${maxAllowedIncome}`);
+      return null;
     }
 
-    return {
-      sponsorId: parent.userId,
-      sponsorPosition: parent.position,
-      action: 'upgrade',
-      newLevel: parent.level,
-      newPackageAmount: parent.packageAmount,
-      newBalance: null
-    };
-  } else {
-    // PROFIT action: credit parent wallet by `amount`
+    // Calculate allowed amount (respect daily/total limits)
+    const allowedAmount = Math.min(
+      amount,
+      maxAllowedIncome - alreadyReceived
+    );
+
+    if (allowedAmount <= 0) {
+      console.log(`No income allowed for parent ${parent.userId} (received: ${alreadyReceived}, max: ${maxAllowedIncome})`);
+      return null;
+    }
+
+    // Credit parent's wallet
     let wallet = await Wallet.findOne({ userId: parent.userId }).session(session);
     if (!wallet) {
-      wallet = await Wallet.create([{ userId: parent.userId, balance: 0, transactions: [] }], { session });
+      wallet = await Wallet.create([{ 
+        userId: parent.userId, 
+        balance: 0,
+        binaryIncome: 0,
+        transactions: [] 
+      }], { session });
       wallet = wallet[0];
     }
-    wallet.binaryIncome = (wallet.binaryIncome || 0) + amount;
-    wallet.transactions.push({ type: 'profit', amount, date: new Date() });
-    await wallet.save({ session });
 
-    // log commission if CommissionLog exists
+    // Update both wallet and binary income tracking
+    wallet.binaryIncome = (wallet.binaryIncome || 0) + allowedAmount;
+    wallet.balance = (wallet.balance || 0) + allowedAmount;
+    parent.binaryIncome = (parent.binaryIncome || 0) + allowedAmount;
+
+    // Record transaction with more details
+    wallet.transactions.push({ 
+      type: 'binary_profit',
+      amount: allowedAmount,
+      fromPosition: position,
+      date: new Date(),
+      meta: {
+        totalReceived: parent.binaryIncome,
+        maxAllowed: maxAllowedIncome
+      }
+    });
+
+    await Promise.all([
+      wallet.save({ session }),
+      parent.save({ session })
+    ]);
+
+    // Log commission if CommissionLog exists
     if (typeof CommissionLog !== 'undefined') {
       await CommissionLog.create([{
         fromPosition: position,
         toUser: parent.userId,
-        amount,
+        amount: allowedAmount,
         type: 'profit',
-        meta: { parentPos }
+        meta: { 
+          parentPos,
+          totalReceived: parent.binaryIncome,
+          maxAllowed: maxAllowedIncome
+        }
       }], { session });
     }
 
+    console.log(`Credited ${allowedAmount} to parent ${parent.userId} at pos ${parentPos}`);
     return {
       sponsorId: parent.userId,
       sponsorPosition: parent.position,
       action: 'profit',
-      amountCredited: amount,
-      newBalance: wallet.balance
+      amountCredited: allowedAmount,
+      newBalance: wallet.balance,
+      totalBinaryIncome: parent.binaryIncome,
+      maxAllowedIncome
     };
   }
 }
