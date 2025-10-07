@@ -212,17 +212,18 @@ async function distributeIncome(position, amount, session) {
   }
 
   // Step 5: Profit Logic
-  if (allChildren.length > 2) {
+  if (activeChildren.length >= 2) {  // Changed condition to check active children
     const maxAllowedIncome = parent.packageAmount * 3;
     const alreadyReceived = parent.binaryIncome || 0;
 
     if (alreadyReceived < maxAllowedIncome) {
       const allowedAmount = Math.min(amount, maxAllowedIncome - alreadyReceived);
+      console.log(`Processing binary income: Amount=${allowedAmount}, MaxAllowed=${maxAllowedIncome}, AlreadyReceived=${alreadyReceived}`);
 
-      let wallet = await Wallet.findOne({ userId: parent.userId }).session(session);
+      let wallet = await Wallet.findOne({ user: parent.userId }).session(session);  // Fixed: changed userId to user to match schema
       if (!wallet) {
         wallet = await Wallet.create([{
-          userId: parent.userId,
+          user: parent.userId,  // Fixed: changed userId to user to match schema
           balance: 0,
           binaryIncome: 0,
           transactions: []
@@ -230,12 +231,16 @@ async function distributeIncome(position, amount, session) {
         wallet = wallet[0];
       }
 
+      console.log(`Before update - Wallet: binaryIncome=${wallet.binaryIncome}, balance=${wallet.balance}`);
+      
       wallet.binaryIncome = (wallet.binaryIncome || 0) + allowedAmount;
       wallet.balance = (wallet.balance || 0) + allowedAmount;
       parent.binaryIncome = (parent.binaryIncome || 0) + allowedAmount;
 
+      console.log(`After update - Wallet: binaryIncome=${wallet.binaryIncome}, balance=${wallet.balance}`);
+
       wallet.transactions.push({
-        type: 'binary_profit',
+        type: 'binary_match',  // Changed to match the enum in wallet schema
         amount: allowedAmount,
         fromPosition: position,
         date: new Date(),

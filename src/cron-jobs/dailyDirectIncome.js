@@ -31,6 +31,7 @@ cron.schedule('*/2 * * * *', async () => {
                 if (user.binaryDirectTeam && user.binaryDirectTeam.length >= 1) {
                     if (released < levelIncome) {
                         const toRelease = Math.min(2, levelIncome - released);
+                        console.log(toRelease,'toReleasetoReleasetoReleasetoRelease')
                         // Only release if binaryIncome is available
                         if ((wallet.binaryIncome || 0) >= toRelease) {
                             wallet.balance = (wallet.balance || 0) + toRelease;
