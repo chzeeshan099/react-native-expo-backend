@@ -212,7 +212,7 @@ async function distributeIncome(position, amount, session) {
   }
 
   // Step 5: Profit Logic
-  if (activeChildren.length >= 2) {  // Changed condition to check active children
+  // if (activeChildren.length >= 2) {  // Changed condition to check active children
     const maxAllowedIncome = parent.packageAmount * 3;
     const alreadyReceived = parent.binaryIncome || 0;
 
@@ -277,7 +277,7 @@ async function distributeIncome(position, amount, session) {
   results.push(...parentResults);
 
   return results;
-}
+// }
 
 // Helper to compute plan amount for a level (same formula as in seed)
 // function getPlanAmountForLevel(level, base = 5) {
