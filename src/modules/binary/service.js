@@ -270,14 +270,14 @@ async function distributeIncome(position, amount, session) {
     } else {
       console.log(`🛑 Parent ${parentPos} has reached max income`);
     }
-  }
+  // }
 
   // Step 5: Always move up to grandparent
   const parentResults = await distributeIncome(parentPos, amount, session);
   results.push(...parentResults);
 
   return results;
-// }
+}
 
 // Helper to compute plan amount for a level (same formula as in seed)
 // function getPlanAmountForLevel(level, base = 5) {
