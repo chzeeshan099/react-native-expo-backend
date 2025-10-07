@@ -163,52 +163,52 @@ async function distributeIncome(position, amount, session) {
   }).session(session);
 
   const activeChildCount = activeChildren.length;
+  
+  // Initialize upgradeContributors if undefined
+  if (typeof parent.upgradeContributors === 'undefined') {
+    parent.upgradeContributors = 0;
+  }
 
-  // Step 4: Upgrade Logic - If less than or equal to 2 children
-  if (allChildren.length <= 2) {
-    console.log(`🔄 Parent ${parentPos} has ${activeChildCount} active children`);
+  console.log(`🔄 Parent ${parentPos} status: activeChildren=${activeChildCount}, upgradeContributors=${parent.upgradeContributors}`);
 
-    if (typeof parent.upgradeContributors === 'undefined') {
-      parent.upgradeContributors = 0;
-    }
+  // Step 4: Upgrade Logic - First handle upgrades for first 2 children
+  if (parent.upgradeContributors < 2) {
+    console.log(`Processing upgrade for parent ${parentPos}`);
+    parent.upgradeContributors += 1;
 
-    if (parent.upgradeContributors < 2) {
-      parent.upgradeContributors += 1;
+    if (parent.upgradeContributors === 2) {
+      const nextLevel = parent.level + 1;
 
-      if (parent.upgradeContributors === 2) {
-        const nextLevel = parent.level + 1;
+      if (nextLevel <= 15) {
+        const newPlan = await Plan.findOne({ level: nextLevel }).session(session);
 
-        if (nextLevel <= 15) {
-          const newPlan = await Plan.findOne({ level: nextLevel }).session(session);
+        if (newPlan) {
+          console.log(`🌟 Upgrading parent ${parentPos} to level ${nextLevel}`);
 
-          if (newPlan) {
-            console.log(`🌟 Upgrading parent ${parentPos} to level ${nextLevel}`);
+          parent.level = nextLevel;
+          parent.packageAmount = newPlan.upgrade;
 
-            parent.level = nextLevel;
-            parent.packageAmount = newPlan.upgrade;
+          // Update UserPlan
+          await UserPlan.findOneAndUpdate(
+            { userId: parent.userId, isActive: true },
+            {
+              planId: newPlan._id,
+              upgradedAt: new Date()
+            },
+            { session }
+          );
 
-            // Update UserPlan
-            await UserPlan.findOneAndUpdate(
-              { userId: parent.userId, isActive: true },
-              {
-                planId: newPlan._id,
-                upgradedAt: new Date()
-              },
-              { session }
-            );
-
-            // Update User
-            const parentUser = await UserModel.findById(parent.userId).session(session);
-            if (parentUser) {
-              parentUser.currentBinaryPlan = newPlan._id;
-              await parentUser.save({ session });
-            }
+          // Update User
+          const parentUser = await UserModel.findById(parent.userId).session(session);
+          if (parentUser) {
+            parentUser.currentBinaryPlan = newPlan._id;
+            await parentUser.save({ session });
           }
         }
       }
-
-      await parent.save({ session });
     }
+
+    await parent.save({ session });
   }
 
   // Step 5: Profit Logic
@@ -278,7 +278,6 @@ async function distributeIncome(position, amount, session) {
 
   return results;
 }
-
 
 // Helper to compute plan amount for a level (same formula as in seed)
 // function getPlanAmountForLevel(level, base = 5) {
