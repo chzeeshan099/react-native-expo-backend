@@ -217,8 +217,13 @@ async function distributeIncome(position, amount, session) {
     const alreadyReceived = parent.binaryIncome || 0;
 
     if (alreadyReceived < maxAllowedIncome) {
-      const allowedAmount = Math.min(amount, maxAllowedIncome - alreadyReceived);
-      console.log(`Processing binary income: Amount=${allowedAmount}, MaxAllowed=${maxAllowedIncome}, AlreadyReceived=${alreadyReceived}`);
+      // Ensure all values are valid numbers
+      const safeAmount = Number(amount || 0);
+      const safeMaxAllowed = Number(maxAllowedIncome || 0);
+      const safeAlreadyReceived = Number(alreadyReceived || 0);
+      
+      const allowedAmount = Math.min(safeAmount, safeMaxAllowed - safeAlreadyReceived);
+      console.log(`Processing binary income: Amount=${allowedAmount}, MaxAllowed=${safeMaxAllowed}, AlreadyReceived=${safeAlreadyReceived}`);
 
       let wallet = await Wallet.findOne({ user: parent.userId }).session(session);  // Fixed: changed userId to user to match schema
       if (!wallet) {
@@ -231,11 +236,16 @@ async function distributeIncome(position, amount, session) {
         wallet = wallet[0];
       }
 
-      console.log(`Before update - Wallet: binaryIncome=${wallet.binaryIncome}, balance=${wallet.balance}`);
+      console.log(`Before update - Wallet: binaryIncome=${wallet.binaryIncome || 0}, balance=${wallet.balance || 0}, allowedAmount=${allowedAmount}`);
       
-      wallet.binaryIncome = (wallet.binaryIncome || 0) + allowedAmount;
-      wallet.balance = (wallet.balance || 0) + allowedAmount;
-      parent.binaryIncome = (parent.binaryIncome || 0) + allowedAmount;
+      // Convert all values to numbers and use 0 if undefined
+      const currentBinaryIncome = Number(wallet.binaryIncome || 0);
+      const currentBalance = Number(wallet.balance || 0);
+      const amountToAdd = Number(allowedAmount || 0);
+
+      wallet.binaryIncome = currentBinaryIncome + amountToAdd;
+      wallet.balance = currentBalance + amountToAdd;
+      parent.binaryIncome = Number(parent.binaryIncome || 0) + amountToAdd;
 
       console.log(`After update - Wallet: binaryIncome=${wallet.binaryIncome}, balance=${wallet.balance}`);
 
