@@ -53,8 +53,10 @@ export const buyPlan = async (req, res) => {
         clientAmount: planItem.clientAmount,
         paymentId: planItem.paymentId || null,
       });
+      console.log("Plan purchase result:", result);
       results.push(result);
     }
+    console.log("✅ All plans processed:", results);
 
     res.json({ success: true, data: results });
   } catch (err) {

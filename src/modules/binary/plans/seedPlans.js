@@ -24,6 +24,17 @@ export const reseedPlans = async () => {
   try {
     const plans = generatePlans();
     for (const plan of plans) {
+        // commas remove karo har numeric string se
+      plan.teamMembers = plan.teamMembers.replace(/,/g, '');
+      plan.totalIncome = plan.totalIncome.replace(/,/g, '');
+      plan.upgrade = plan.upgrade.replace(/,/g, '');
+      plan.netProfit = plan.netProfit.replace(/,/g, '');
+
+      // Agar schema mein number chahiye toh string ko number mein bhi convert karo:
+      plan.teamMembers = Number(plan.teamMembers);
+      plan.totalIncome = Number(plan.totalIncome);
+      plan.upgrade = Number(plan.upgrade);
+      plan.netProfit = Number(plan.netProfit);
       await Plan.updateOne(
         { level: plan.level },
         { $set: plan },

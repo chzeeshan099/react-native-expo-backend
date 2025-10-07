@@ -3,11 +3,11 @@ import mongoose from "mongoose";
 const planSchema = new mongoose.Schema({
   level: { type: Number, required: true, unique: true },
   name: { type: String, required: true },
-  teamMembers: { type: String, required: true },
-  totalIncome: { type: String, required: true },
-  upgrade: { type: String, required: true },
-  netProfit: { type: String, required: true },
-  loss: { type: String, required: true },
+  teamMembers: { type: Number, required: true },
+  totalIncome: { type: Number, required: true },
+  upgrade: { type: Number, required: true },
+  netProfit: { type: Number, required: true },
+  loss: { type: Number, required: true },
   directMembers: { type: Number, required: true },
 });
 
