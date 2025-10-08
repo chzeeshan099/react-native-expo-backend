@@ -6,7 +6,6 @@ import UserPlan from "./plans/UserPlan_model.js";
 import Wallet from "../wallet/model.js";
 
 
-
 // get next heap-style position
 export async function getNextPosition(session = null) {
   // lock by using findOne + sort in transaction to avoid race
@@ -134,16 +133,21 @@ export async function handleBuyPlan({ userId, planId, clientAmount, paymentId = 
  */
 // Step 3, 4, 5 Fix Version
 async function distributeIncome(position, amount, session) {
+  console.log(position,'positionposition')
+  console.log(amount,'amountamount')
+  console.log(session,'sessionsession')
   const results = [];
   const parentPos = Math.floor(position / 2);
   if (parentPos < 1) return results;
 
   console.log(`🔍 Distributing income from position ${position} to parent ${parentPos}`);
+  console.log('ppppppppppppppp')
 
   const parent = await BinaryUser.findOne({
     position: parentPos,
     hasPaid: true,
   }).populate('userId').session(session);
+  console.log(parent,'parentparentparent')
 
   if (!parent) {
     console.log(`❌ Parent not found or not activated`);
@@ -163,6 +167,20 @@ async function distributeIncome(position, amount, session) {
   }).session(session);
 
   const activeChildCount = activeChildren.length;
+  
+  // Detailed debug information
+  console.log(`
+    DEBUG INFO for Parent ${parentPos}:
+    Left Position: ${leftPos}
+    Right Position: ${rightPos}
+    Total Children: ${allChildren.length}
+    Active Children: ${activeChildCount}
+    Active Children Details: ${JSON.stringify(activeChildren.map(c => ({
+      position: c.position,
+      level: c.level,
+      hasPaid: c.hasPaid
+    })))}
+  `);
   
   // Initialize upgradeContributors if undefined
   if (typeof parent.upgradeContributors === 'undefined') {
@@ -226,6 +244,7 @@ async function distributeIncome(position, amount, session) {
       console.log(`Processing binary income: Amount=${allowedAmount}, MaxAllowed=${safeMaxAllowed}, AlreadyReceived=${safeAlreadyReceived}`);
 
       let wallet = await Wallet.findOne({ user: parent.userId }).session(session);  // Fixed: changed userId to user to match schema
+     console.log(wallet,'walletwalletwalletwallet')
       if (!wallet) {
         wallet = await Wallet.create([{
           user: parent.userId,  // Fixed: changed userId to user to match schema
@@ -242,7 +261,9 @@ async function distributeIncome(position, amount, session) {
       const currentBinaryIncome = Number(wallet.binaryIncome || 0);
       const currentBalance = Number(wallet.balance || 0);
       const amountToAdd = Number(allowedAmount || 0);
-
+console.log(currentBinaryIncome,'currentBinaryIncomecurrentBinaryIncome')
+console.log(currentBalance,'currentBalancecurrentBalance')
+console.log(amountToAdd,'amountToAddamountToAdd')
       wallet.binaryIncome = currentBinaryIncome + amountToAdd;
       wallet.balance = currentBalance + amountToAdd;
       parent.binaryIncome = Number(parent.binaryIncome || 0) + amountToAdd;
@@ -256,7 +277,7 @@ async function distributeIncome(position, amount, session) {
         date: new Date(),
         meta: {
           level: parent.level,
-          totalReceived: parent.binaryIncome,
+          totalReceived: parent.binaryIncome || 0,
           maxAllowed: maxAllowedIncome
         }
       });
