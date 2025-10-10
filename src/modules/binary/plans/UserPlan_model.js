@@ -7,4 +7,7 @@ const userPlanSchema = new mongoose.Schema({
   purchasedAt: { type: Date, default: Date.now }
 });
 
+// Optional meta to store payment identifiers and other purchase metadata
+userPlanSchema.add({ meta: { type: Object, default: {} } });
+
 export default mongoose.model("UserPlan", userPlanSchema);

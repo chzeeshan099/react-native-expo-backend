@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 const txSchema = new mongoose.Schema({
-    type: { type: String, enum: ['upgrade', 'profit', 'direct', 'binary_match', 'credit'], required: true },
+    type: { type: String, enum: ['upgrade', 'profit', 'direct', 'binary_match','binary_profit', 'credit'], required: true },
     amount: { type: Number, required: true },
     date: { type: Date, default: Date.now },
     meta: { type: Object, default: {} }
