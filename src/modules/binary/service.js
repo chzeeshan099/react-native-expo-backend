@@ -170,11 +170,24 @@ async function distributeIncome(position, amount, session) {
     console.log(`❌ Parent not found or not active at position ${parentPos}`);
     return results;
   }
-
+  console.log(parent,'parentparentparent')
+  console.log("====================================");
+console.log("👀 Parent Found:", {
+  username: parent.userId?.username,
+  level: parent.level,
+  hasPaid: parent.hasPaid,
+  hasUpgradedForLevel: parent.hasUpgradedForLevel,
+});
   console.log(`✅ Found Parent (${parent.userId.username || parent.userId._id}) at Level ${parent.level}`);
 
   // Step 2: Check teamMembers of this level
   const currentPlan = await Plan.findOne({ level: parent.level }).session(session);
+  console.log("📄 Current Plan:", {
+  level: parent.level,
+  teamMembers: currentPlan.teamMembers,
+  netProfit: currentPlan.netProfit,
+  upgrade: currentPlan.upgrade,
+});
   if (!currentPlan) {
     console.log(`⚠️ No plan found for level ${parent.level}`);
     return results;
@@ -186,29 +199,34 @@ async function distributeIncome(position, amount, session) {
     hasPaid: true,
   }).session(session);
 
-  console.log(`📊 Level ${parent.level}: ${totalUsersInThisLevel}/${currentPlan.teamMembers} users`);
+   console.log(`📊 Level ${parent.level} Users Count = ${totalUsersInThisLevel}/${currentPlan.teamMembers}`);
 
   // 🧠 Run income logic ONLY if level is full
   if (totalUsersInThisLevel < currentPlan.teamMembers) {
-    console.log(`⏳ Level ${parent.level} not complete yet — Skipping income distribution.`);
+     console.log(`⏳ SKIP: Level ${parent.level} incomplete, so no upgrade.`, {
+    totalUsersInThisLevel,
+    required: currentPlan.teamMembers,
+  });
     return results;
   }
 
-  console.log(`🎯 Level ${parent.level} completed — starting income distribution...`);
-
+  console.log(parent,'parentparent');
+   console.log(parent.hasUpgradedForLevel,'parent_hasUpgradedForLevel')
+    console.log(parent.level,'parent_level')
   // Step 3: Upgrade logic — only once per completion
   if (!parent.hasUpgradedForLevel || parent.hasUpgradedForLevel !== parent.level) {
     console.log(`🚀 Upgrading parent ${parent.userId.username || parent.userId._id} to next level`);
     const nextLevel = parent.level + 1;
     const nextPlan = await Plan.findOne({ level: nextLevel }).session(session);
-
+     console.log(`🔼 Upgrading to Level ${nextLevel}, Upgrade Price: $${nextPlan.upgrade}`);
+// After upgrading parent to next level
     if (nextPlan) {
       parent.level = nextLevel;
       parent.packageAmount = nextPlan.upgrade;
       parent.hasUpgradedForLevel = nextLevel; // flag to prevent re-upgrade
       await parent.save({ session });
 
-      // update user's currentBinaryPlan
+       // update user's currentBinaryPlan in UserModel
       const user = await UserModel.findById(parent.userId).session(session);
       if (user) {
         user.currentBinaryPlan = nextPlan._id;
@@ -216,6 +234,17 @@ async function distributeIncome(position, amount, session) {
       }
 
       console.log(`✅ Parent upgraded to level ${nextLevel}`);
+     ////////////////////////////////
+        // 🔥 Also update UserPlan
+       const userPlan = await UserPlan.findOne({ userId: parent.userId }).session(session);
+     if (userPlan) {
+    userPlan.planId = nextPlan._id;
+    await userPlan.save({ session });
+    console.log(`📈 UserPlan updated to Level ${nextLevel} (planId=${nextPlan._id})`);
+     } else {
+    console.log("⚠️ No UserPlan found to update!");
+     }
+     ///////////////////////////////
     } else {
       console.log(`⚠️ No plan found for next level (${nextLevel})`);
     }
