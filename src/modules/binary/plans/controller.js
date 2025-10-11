@@ -50,11 +50,7 @@ export const buyPlan = async (req, res) => {
 
     // 🔹 Find binary user info (for current level)
     const userBinary = await BinaryUser.findOne({ userId });
-    if (!userBinary) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Binary user not found" });
-    }
+    if (!userBinary) { console.log("Binary user not found for userId:", userId);}
 
     const currentLevel = userBinary.level || 1;
     const results = [];
