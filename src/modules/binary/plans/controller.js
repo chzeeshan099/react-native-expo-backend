@@ -78,6 +78,7 @@ export const buyPlan = async (req, res) => {
         level: 0,
         packageAmount: 0,
         binaryIncome: 0,
+        singleUserUpgradeAmount: 0,
         hasPaid: false,
         position: await getNextPosition(),
       });
