@@ -4,155 +4,137 @@ import UserModel from "../auth/users/model.js";
 import BinaryUser from "./model.js";
 import UserPlan from "./plans/UserPlan_model.js";
 import Wallet from "../wallet/model.js";
+import User from "../auth/users/model.js";
 
 // get next heap-style position
+// modules/binary/getNextPosition.js
+
 export async function getNextPosition(session = null) {
-  // lock by using findOne + sort in transaction to avoid race
   const opts = session ? { session } : {};
+
   const last = await BinaryUser.findOne({}, null, {
     sort: { position: -1 },
     ...opts,
   });
-  return last ? last.position + 1 : 1;
+
+  // ✅ Always return a valid number
+  const nextPos =
+    last && typeof last.position === "number" ? last.position + 1 : 1;
+
+  console.log("🧮 Next Binary Position:", nextPos);
+
+  return nextPos;
 }
 
 // main buy plan handler
-export async function handleBuyPlan({
+export const handleBuyPlan = async ({
   userId,
   planId,
   clientAmount,
-  paymentId = null,
-}) {
+  paymentId=null,
+}) => {
   const session = await mongoose.startSession();
   session.startTransaction();
-
   try {
-    console.log("🎯 Buy Plan Process Started");
-    console.log({ userId, planId, clientAmount, paymentId });
-
-    // 1️⃣ Find user
-    const user = await UserModel.findById(userId).session(session);
-    if (!user) throw new Error("User not found");
-
-    // 2️⃣ Find plan
     const plan = await Plan.findById(planId).session(session);
-    if (!plan) throw new Error("Plan not found");
+    if (!plan) throw new Error("Plan not found.");
 
-    // 🧩 Added: Sequence check (safety check even if frontend or API bypasses buyPlan)
-    const userBinary = await BinaryUser.findOne({ userId }).session(session);
+    const user = await User.findById(userId).session(session);
+    if (!user) throw new Error("User not found.");
+
+    // ✅ Get latest binary state
+    let userBinary = await BinaryUser.findOne({ userId })
+      .sort({ level: -1 })
+      .session(session);
+
+    const currentLevel = userBinary?.level || 0;
+    const nextAllowedLevel = currentLevel + 1;
+
+    // ✅ Sequential rule
+    if (plan.level > nextAllowedLevel)
+      throw new Error(
+        `You must buy plans in sequence. Please buy Level ${nextAllowedLevel} first.`
+      );
+    if (plan.level <= currentLevel)
+      throw new Error(`You already own Level ${plan.level} or lower.`);
+
+    // ✅ Wallet check
+    const wallet = await Wallet.findOne({ user: userId }).session(session);
+    console.log(wallet, "walletwallet");
+    if (!wallet)
+      // if (!wallet || wallet.balance < plan.upgrade)
+      throw new Error("Insufficient balance.");
+    wallet.balance -= plan.upgrade;
+    await wallet.save({ session });
+
+    // ✅ Binary handling
+    let position;
     if (userBinary) {
-      const currentLevel = userBinary.level || 1;
-      const nextAllowedLevel = currentLevel + 1;
-      if (plan.level > nextAllowedLevel) {
-        throw new Error(
-          `You must buy plans in sequence. Please buy Level ${nextAllowedLevel} first.`
-        );
+      // update existing
+      userBinary.level = plan.level;
+      userBinary.packageAmount = plan.upgrade;
+      userBinary.hasPaid = true;
+      await userBinary.save({ session });
+      position = userBinary.position;
+    } else {
+      // create new
+      position = await getNextPosition(session);
+      // ✅ Safety check — prevent NaN or undefined
+      if (!position || isNaN(position)) {
+        throw new Error("Invalid position calculated for binary tree");
       }
-
-      // prevent repurchase of lower or equal levels
-      if (plan.level <= currentLevel) {
-        throw new Error(`You already own Level ${plan.level} or lower plans.`);
-      }
-    }
-    // 🧩 end added part
-
-    // 3️⃣ Check double payment (same paymentId)
-    if (paymentId) {
-      const already = await UserPlan.findOne({
-        "meta.paymentId": paymentId,
-      }).session(session);
-      if (already) {
-        await session.commitTransaction();
-        session.endSession();
-        return { alreadyProcessed: true, userPlanId: already._id };
-      }
-    }
-
-    // 4️⃣ Prevent buying same plan twice
-    const existing = await UserPlan.findOne({ userId, planId }).session(session);
-    if (existing) throw new Error("User already purchased this plan");
-
-    // 5️⃣ Update user's current plan
-    user.currentBinaryPlan = plan._id;
-    await user.save({ session });
-
-    // 6️⃣ Add user to referrer's binaryDirectTeam if exists
-    if (user.referredBy) {
-      await UserModel.findByIdAndUpdate(
-        user.referredBy,
-        { $addToSet: { binaryDirectTeam: user._id } },
+      userBinary = await BinaryUser.create(
+        [
+          {
+            userId,
+            parentId: null,
+            position,
+            level: 1,
+            packageAmount: plan.upgrade,
+            hasPaid: true,
+          },
+        ],
         { session }
       );
     }
 
-    // 7️⃣ Add user to binary tree
-    const position = await getNextPosition(session);
-    const binaryEntry = await BinaryUser.create(
-      [
-        {
-          userId,
-          level: plan.level,
-          packageAmount: plan.upgrade, // same as level buy amount
-          hasPaid: true,
-          position,
-        },
-      ],
-      { session }
-    );
-
-    // 8️⃣ Record purchase
-    const userPlanDoc = await UserPlan.create(
-      [
-        {
+    // ✅ Save / update plan
+    const userPlan = await UserPlan.findOneAndUpdate(
+      { userId, planId: plan._id }, // <-- use planId (existing schema field)
+      {
+        $set: {
           userId,
           planId: plan._id,
-          isActive: true,
-          purchasedAt: new Date(),
-          meta: { paymentId },
+          amount: plan.upgrade,
+          paymentId,
+          active: true,
         },
-      ],
-      { session }
+      },
+      { upsert: true, new: true, session }
     );
 
-    // 9️⃣ Count users in same level
-    const totalUsersInThisLevel = await BinaryUser.countDocuments({
-      level: plan.level,
-      hasPaid: true,
-    }).session(session);
-
-    console.log(
-      `📊 Current Level ${plan.level}: ${totalUsersInThisLevel}/${plan.teamMembers} members`
-    );
-
-    let sponsorResponse = null;
-
-    // ✅ Only trigger distribution when level team is complete
-    if (totalUsersInThisLevel >= plan.teamMembers) {
-      console.log(`🎯 Level ${plan.level} completed! Distributing income...`);
-      sponsorResponse = await distributeIncome(position, plan.upgrade, session);
-    } else {
-      console.log(
-        `⏳ Level ${plan.level} not complete yet — income distribution skipped.`
-      );
+    // ✅ Distribute income
+    // await distributeIncome(userId, plan.upgrade, session);
+    if (!position || isNaN(position)) {
+      throw new Error(`Invalid position: ${position}`);
     }
+    await distributeIncome(position, plan.upgrade, session);
 
     await session.commitTransaction();
     session.endSession();
 
     return {
-      userPlan: userPlanDoc[0],
-      binaryUser: binaryEntry[0],
-      sponsorResponse,
-      levelCompleted: totalUsersInThisLevel === plan.teamMembers,
+      success: true,
+      message: `Plan Level ${plan.level} purchased successfully.`,
+      data: { userPlan, wallet, userBinary },
     };
-  } catch (err) {
+  } catch (error) {
     await session.abortTransaction();
     session.endSession();
-    console.error("❌ handleBuyPlan Error:", err.message);
-    throw err;
+    console.error("❌ Error in handleBuyPlan:", error);
+    throw new Error(error.message || "Transaction failed");
   }
-}
-
+};
 
 /**
  * distributeIncome

@@ -36,16 +36,23 @@ export const getAllPlans = async (req, res) => {
 // Buy a plan and add user to binary
 export const buyPlan = async (req, res) => {
   try {
-    console.log("Buy plan request received:", req.body);
+        console.log("Buy plan request received:", req.body);
+
     const userId = req.params.userId;
-    console.log("UserID from params:", userId);
+        console.log("UserID from params:", userId);
+
     const { plansToBuy } = req.body;
+
     if (!plansToBuy || !Array.isArray(plansToBuy) || plansToBuy.length === 0) {
-      return res.status(400).json({ success: false, message: "No plans provided" });
+      return res.status(400).json({
+        success: false,
+        message: "Please provide plans to buy.",
+      });
     }
-    console.log("plansToBuyplansToBuy", plansToBuy);
 
     const results = [];
+
+    // ✅ Run each plan sequentially to maintain order
     for (const planItem of plansToBuy) {
       const result = await handleBuyPlan({
         userId,
@@ -53,13 +60,23 @@ export const buyPlan = async (req, res) => {
         clientAmount: planItem.clientAmount,
         paymentId: planItem.paymentId || null,
       });
-      console.log("Plan purchase result:", result);
-      results.push(result);
-    }
-    console.log("✅ All plans processed:", results);
+            console.log("Plan purchase result:", result);
 
-    res.json({ success: true, data: results });
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+
+      results.push(result);
+      await new Promise((resolve) => setTimeout(resolve, 300)); // small wait for DB commit
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "All plans purchased successfully.",
+      results,
+    });
+  } catch (error) {
+    console.error("❌ buyPlan error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to buy plan(s)",
+    });
   }
 };
