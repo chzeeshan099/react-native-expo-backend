@@ -31,66 +31,76 @@ export const handleBuyPlan = async ({
   userId,
   planId,
   clientAmount,
-  paymentId=null,
+  paymentId = null,
 }) => {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
     const plan = await Plan.findById(planId).session(session);
     if (!plan) throw new Error("Plan not found.");
+    console.log("Plan found:", plan);
 
     const user = await User.findById(userId).session(session);
     if (!user) throw new Error("User not found.");
 
-    // ✅ Get latest binary state
+    // ✅ Get latest binary state and user plan
     let userBinary = await BinaryUser.findOne({ userId })
       .sort({ level: -1 })
       .session(session);
 
-    const currentLevel = userBinary?.level || 0;
+    let existingUserPlan = await UserPlan.findOne({ userId, isActive: true })
+      .sort({ currentLevel: -1 })
+      .session(session);
+
+    const currentLevel = existingUserPlan?.currentLevel || 0;
     const nextAllowedLevel = currentLevel + 1;
 
-    // ✅ Sequential rule
-    if (plan.level > nextAllowedLevel)
+    // ✅ Sequential rule (unless direct higher level purchase)
+    if (plan.level > nextAllowedLevel && !clientAmount) {
       throw new Error(
         `You must buy plans in sequence. Please buy Level ${nextAllowedLevel} first.`
       );
-    if (plan.level <= currentLevel)
+    }
+
+    if (plan.level <= currentLevel) {
       throw new Error(`You already own Level ${plan.level} or lower.`);
+    }
 
     // ✅ Wallet check
     const wallet = await Wallet.findOne({ user: userId }).session(session);
-    console.log(wallet, "walletwallet");
-    if (!wallet)
-      // if (!wallet || wallet.balance < plan.upgrade)
+    if (!wallet || (!clientAmount && wallet.balance < plan.upgradeAmount)) {
       throw new Error("Insufficient balance.");
-    wallet.balance -= plan.upgrade;
+    }
+
+    // Calculate amount to deduct
+    const deductAmount = clientAmount || plan.upgradeAmount;
+    // wallet.balance -= deductAmount;
     await wallet.save({ session });
 
     // ✅ Binary handling
     let position;
     if (userBinary) {
-      // update existing
+      // Update existing
       userBinary.level = plan.level;
-      userBinary.packageAmount = plan.upgrade;
+      userBinary.packageAmount = deductAmount;
       userBinary.hasPaid = true;
       await userBinary.save({ session });
       position = userBinary.position;
     } else {
-      // create new
+      // Create new
       position = await getNextPosition(session);
-      // ✅ Safety check — prevent NaN or undefined
       if (!position || isNaN(position)) {
         throw new Error("Invalid position calculated for binary tree");
       }
+
       userBinary = await BinaryUser.create(
         [
           {
             userId,
             parentId: null,
             position,
-            level: 1,
-            packageAmount: plan.upgrade,
+            level: plan.level,
+            packageAmount: deductAmount,
             hasPaid: true,
           },
         ],
@@ -100,25 +110,35 @@ export const handleBuyPlan = async ({
 
     // ✅ Save / update plan
     const userPlan = await UserPlan.findOneAndUpdate(
-      { userId, planId: plan._id }, // <-- use planId (existing schema field)
+      { userId, planId: plan._id },
       {
         $set: {
           userId,
           planId: plan._id,
-          amount: plan.upgrade,
+          amount: plan.upgradeAmount,
           paymentId,
-          active: true,
+          isActive: true,
+          currentLevel: plan.level,
+          totalIncome: 0,
+          remainingIncome: 0,
+          teamCount: 0,
+          autoUpgraded: false,
         },
       },
-      { upsert: true, new: true, session }
+      {
+        upsert: true,
+        new: true,
+        runValidators: true,
+        session,
+      }
     );
 
     // ✅ Distribute income
-    // await distributeIncome(userId, plan.upgrade, session);
+    // await distributeIncome(userId, plan.upgradeAmount, session);
     if (!position || isNaN(position)) {
       throw new Error(`Invalid position: ${position}`);
     }
-    await distributeIncome(position, plan.upgrade, session);
+    await distributeIncome(position, plan.upgradeAmount, session);
 
     await session.commitTransaction();
     session.endSession();
@@ -144,8 +164,8 @@ export const handleBuyPlan = async ({
  * Behavior (per your rule):
  * - find parent: Math.floor(position/2)
  * - check children count under parent (positions parent*2 and parent*2+1)
- * - if children count <= 2 (meaning these are first two payments), treat them as upgrade payments:
- *     -> record upgrade action on parent (we will store as CommissionLog type 'upgrade' or update parent's level)
+ * - if children count <= 2 (meaning these are first two payments), treat them as upgradeAmount payments:
+ *     -> record upgradeAmount action on parent (we will store as CommissionLog type 'upgradeAmount' or update parent's level)
  * - else child payments become profit: credit parent's wallet by `amount` and log commission
  *
  * Returns sponsor action and new wallet balance.
@@ -202,7 +222,7 @@ async function distributeIncome(position, amount, session) {
     level: parent.level,
     teamMembers: currentPlan.teamMembers,
     netProfit: currentPlan.netProfit,
-    upgrade: currentPlan.upgrade,
+    upgrade: currentPlan.upgradeAmount,
   });
   if (!currentPlan) {
     console.log(`⚠️ No plan found for level ${parent.level}`);
@@ -221,7 +241,7 @@ async function distributeIncome(position, amount, session) {
 
   // 🧠 Run income logic ONLY if level is full
   if (totalUsersInThisLevel < currentPlan.teamMembers) {
-    console.log(`⏳ SKIP: Level ${parent.level} incomplete, so no upgrade.`, {
+    console.log(`⏳ SKIP: Level ${parent.level} incomplete, so no upgradeAmount.`, {
       totalUsersInThisLevel,
       required: currentPlan.teamMembers,
     });
@@ -244,13 +264,13 @@ async function distributeIncome(position, amount, session) {
     const nextLevel = parent.level + 1;
     const nextPlan = await Plan.findOne({ level: nextLevel }).session(session);
     console.log(
-      `🔼 Upgrading to Level ${nextLevel}, Upgrade Price: $${nextPlan.upgrade}`
+      `🔼 Upgrading to Level ${nextLevel}, Upgrade Price: $${nextPlan.upgradeAmount}`
     );
     // After upgrading parent to next level
     if (nextPlan) {
       parent.level = nextLevel;
-      parent.packageAmount = nextPlan.upgrade;
-      parent.hasUpgradedForLevel = nextLevel; // flag to prevent re-upgrade
+      parent.packageAmount = nextPlan.upgradeAmount;
+      parent.hasUpgradedForLevel = nextLevel; // flag to prevent re-upgradeAmount
       await parent.save({ session });
 
       // update user's currentBinaryPlan in UserModel
@@ -270,8 +290,13 @@ async function distributeIncome(position, amount, session) {
             userId: parent.userId,
             planId: nextPlan._id,
             isActive: true,
+            currentLevel: nextLevel,
             purchasedAt: new Date(),
-            meta: { upgradeFrom: parent.level - 1 }, // optional info: kis level se upgrade hua
+            totalIncome: 0,
+            remainingIncome: 0,
+            teamCount: 0,
+            autoUpgraded: true,
+            meta: { upgradeFrom: parent.level - 1 },
           },
         ],
         { session }
@@ -290,7 +315,7 @@ async function distributeIncome(position, amount, session) {
   }
 
   // Step 4: Profit Distribution
-  const maxAllowedIncome = Number(currentPlan.netProfit);
+  const maxAllowedIncome = Number(currentPlan.netProfit || 0);
   const alreadyReceived = Number(parent.binaryIncome || 0);
   const safeAmount = Number(amount || 0);
 

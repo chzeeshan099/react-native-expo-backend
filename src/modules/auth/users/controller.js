@@ -233,31 +233,43 @@ export const updateUserImage = async (req, res) => {
 };
 
 export const getUserByID = async (req, res) => {
-    try {
-        let id = req.params.id;
-        console.log(id, 'iddddddddddd')
-        if (!id) { return res.status(404).json({ error: Messages?.REQUIRED_MESSAGE('userID') }) }
-        let user = await User.findById(id).populate("wallet");
-        console.log(user, 'userrrrrrrrrrrr')
-        if (!user) return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
-        // ✅ Fallback reset if date changed
-         await resetTodayIncome(user);
-         // Convert mongoose document to plain object
-          let userData = user.toObject();
-
-          // ✅ Remove sensitive fields (nonce, token, etc.)
-           delete userData.nonce;
-           delete userData.token;
-
-    // ✅ Add userId field
-    userData.userId = user._id;
-        console.log(userData, 'userDataaaaaaaaaaa')
-        return res.json({ user: userData });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: 'server_error' });
+  try {
+    const id = req.params.id;
+    if (!id) {
+      return res
+        .status(404)
+        .json({ error: Messages?.REQUIRED_MESSAGE("userID") });
     }
+
+    // ✅ populate wallet + userPlans
+    const user = await User.findById(id)
+      .populate("wallet")
+      
+  
+
+    if (!user)
+      return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
+
+    // ✅ Optional: Reset today's income
+    await resetTodayIncome(user);
+
+    // ✅ Convert mongoose document to plain JS object
+    const userData = user.toObject();
+
+    // ✅ Remove sensitive fields
+    delete userData.nonce;
+    delete userData.token;
+
+    // ✅ Add helper userId
+    userData.userId = user._id;
+
+    return res.json({ user: userData });
+  } catch (err) {
+    console.error("❌ getUserByID error:", err);
+    return res.status(500).json({ error: "server_error" });
+  }
 };
+
 
 export const getProfile = async (req, res) => {
     try {
