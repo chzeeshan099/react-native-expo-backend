@@ -108,30 +108,38 @@ export const handleBuyPlan = async ({
       );
     }
 
-    // ✅ Save / update plan
-    const userPlan = await UserPlan.findOneAndUpdate(
-      { userId, planId: plan._id },
+   
+  // ✅ Save / update plan (without marking old ones inactive)
+let userPlan = await UserPlan.findOne({ userId, planId: plan._id }).session(session);
+
+if (!userPlan) {
+  // Create a fresh plan record if not exists
+  userPlan = await UserPlan.create(
+    [
       {
-        $set: {
-          userId,
-          planId: plan._id,
-          amount: plan.upgradeAmount,
-          paymentId,
-          isActive: true,
-          currentLevel: plan.level,
-          totalIncome: 0,
-          remainingIncome: 0,
-          teamCount: 0,
-          autoUpgraded: false,
-        },
+        userId,
+        planId: plan._id,
+        amount: plan.upgradeAmount,
+        paymentId,
+        isActive: true,
+        currentLevel: plan.level,
+        totalIncome: 0,
+        remainingIncome: 0,
+        teamCount: 0,
+        autoUpgraded: false,
       },
-      {
-        upsert: true,
-        new: true,
-        runValidators: true,
-        session,
-      }
-    );
+    ],
+    { session }
+  );
+  userPlan = userPlan[0];
+} else {
+  // Just update existing — but don’t deactivate old plans
+  userPlan.isActive = true;
+  userPlan.currentLevel = plan.level;
+  userPlan.amount = plan.upgradeAmount;
+  await userPlan.save({ session });
+}
+
 
     // ✅ Distribute income
     // await distributeIncome(userId, plan.upgradeAmount, session);
