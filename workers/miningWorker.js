@@ -23,53 +23,77 @@ agenda.define("referralBonus", async (job) => {
     }
     let level = 1;
     while (current?.referredBy && level <= 15) {
-      let upline;
-      try {
-        upline = await User.findById(current.referredBy);
-      } catch (err) {
-        console.error(`❌ Error finding upline (level ${level}):`, err);
-        break;
-      }
+      let upline = await User.findById(current.referredBy);
       if (!upline) {
         console.error(`❌ Upline not found for user ${current._id} at level ${level}`);
         break;
       }
-      if (upline.status === "active") {
-        const bonus = +(amount * (REF_PERCENT_PER_LEVEL[level - 1] || 0)).toFixed(4);
+
+      // Find upline's purchase record for THIS level
+      const purchase = (upline.purchases || []).find(p => p.level === level && p.isPurchased);
+
+      if (purchase && upline.status === "active") {
+        // calculate bonus
+        const percent = REF_PERCENT_PER_LEVEL[level - 1] || 0;
+        const bonus = +(amount * percent).toFixed(8); // keep precision
+
         if (bonus > 0) {
-          try {
-            // ✅ Reset todayIncome if date changed
+          // ensure plan hasn't been fully earned already
+          const remaining = purchase.totalEarning - (purchase.earned || 0);
+          if (remaining <= 0) {
+            console.log(`ℹ️ Upline ${upline._id} level ${level} already completed earnings.`);
+          } else {
+            // actual credit is min(bonus, remaining)
+            const credit = Math.min(bonus, remaining);
+
+            // Reset or update todayIncome as you did elsewhere
             const today = new Date().toDateString();
-            const lastDate = upline.wallet.todayIncomeDate
-              ? new Date(upline.wallet.todayIncomeDate).toDateString()
-              : null;
+            const lastDate = upline.wallet.todayIncomeDate ? new Date(upline.wallet.todayIncomeDate).toDateString() : null;
             if (lastDate !== today) {
               upline.wallet.todayIncome = 0;
               upline.wallet.todayIncomeDate = new Date();
             }
-            // ✅ Add referral bonus to todayIncome & wallet
-            console.log(`💸 Level ${level} bonus for upline ${upline._id}: ${bonus}`);
-            upline.wallet.referralEarnings += bonus;
-            upline.wallet.balance += bonus;
-            upline.wallet.todayIncome += bonus;
+
+            // credit wallet
+            upline.wallet.referralEarnings += credit;
+            upline.wallet.balance += credit;
+            upline.wallet.todayIncome += credit;
+
+            // update purchase.earned
+            purchase.earned = +( (purchase.earned || 0) + credit ).toFixed(8);
+
+            // if purchase now reached/exceeded totalEarning, mark stop (you can set a flag)
+            if (purchase.earned >= purchase.totalEarning) {
+              // move residual to lossAmount if desired, or mark complete
+              purchase.earned = purchase.totalEarning; // clamp
+              // Optionally mark isPurchased false or set a 'completed' flag:
+              purchase.completed = true;
+              console.log(`✅ Upline ${upline._id} completed earnings for level ${level}`);
+            }
+
             await upline.save();
+
             await Transaction.create({
               userId: upline._id,
               fromUserId: minerId,
               type: "referral",
               level,
-              amount: bonus,
+              amount: credit,
             });
-            console.log(`💸 Level ${level} bonus sent to ${upline._id}`);
-          } catch (err) {
-            console.error(`❌ Error updating upline wallet or creating transaction (level ${level}):`, err);
+
+            console.log(`💸 Level ${level} bonus ${credit} sent to ${upline._id}`);
           }
-        } else {
-          console.log(`ℹ️ Bonus for level ${level} is zero, skipping.`);
         }
       } else {
-        console.log(`ℹ️ Upline ${upline._id} at level ${level} is not active.`);
+        // No purchase for this level OR upline not active
+        if (!purchase) {
+          console.log(`ℹ️ Upline ${upline._id} at level ${level} has not purchased level ${level} — skipping.`);
+        } else if (upline.status !== "active") {
+          console.log(`ℹ️ Upline ${upline._id} at level ${level} not active — skipping.`);
+        }
       }
+
+      // go up
       current = upline;
       level++;
     }

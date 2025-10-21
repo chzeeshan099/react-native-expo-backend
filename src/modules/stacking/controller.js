@@ -3,11 +3,14 @@ import { io } from '../../server.js';
 import User from '../auth/users/model.js';
 import Transaction from '../transaction/model.js';
 import { ethers } from 'ethers';
+import StackingPlan from "./stackingPlansModel.js";
+
+
 
 const MINING_COOLDOWN_MINUTES = 1;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const PLATFORM_FEE_ADDRESS = (process.env.PLATFORM_FEE_ADDRESS || "").toLowerCase();
-const FEE_AMOUNT_BN = ethers.parseUnits("0.00001", "ether");
+const FEE_AMOUNT_BNB = ethers.parseUnits("0.00001", "ether");
 const MIN_CONFIRMATIONS = parseInt(process.env.MIN_FEE_CONFIRMATIONS, 10);
 export const miningController = async (req, res) => {
     try {
@@ -50,8 +53,8 @@ export const miningController = async (req, res) => {
         }
 
         // value check (BigInt compare in ethers v6)
-        if (!tx.value || tx.value !== FEE_AMOUNT_BN) {
-            console.log("TX VALUE:", tx.value.toString(), "EXPECTED:", FEE_AMOUNT_BN.toString());
+        if (!tx.value || tx.value !== FEE_AMOUNT_BNB) {
+            console.log("TX VALUE:", tx.value.toString(), "EXPECTED:", FEE_AMOUNT_BNB.toString());
             return res.status(400).json({ error: 'Fee tx amount mismatch' });
         }
 
@@ -179,4 +182,105 @@ export const getTeamStats = async (req, res) => {
             message: Messages?.SERVER_ERROR_MESSAGE,
         });
     }
+};
+////////////////////////////////////////////////////////////////////////////////////////////
+export const getAllMiningPlans = async (req, res) => {
+  try {
+    console.log("getAllMiningPlans called with body", req.body);
+    const plans = await StackingPlan.find().sort({ level: 1 }).lean();
+    const userId = req?.body?.userId || null;
+    // if user provided, attach purchase info
+    if (userId) {
+      const user = await User.findById(userId).lean();
+      const userPurchases = (user?.purchases || []).reduce((acc, p) => {
+        acc[p.level] = p;
+        return acc;
+      }, {});
+      const withPurchase = plans.map(p => {
+        const up = userPurchases[p.level];
+        return {
+          ...p,
+          isPurchased: !!up?.isPurchased,
+          earned: up?.earned ?? 0,
+          purchasedAt: up?.purchasedAt ?? null,
+        };
+      });
+      return res.json({ success: true, data: withPurchase });
+    } else {
+      // no user: return plans as-is (frontend can call with userId)
+      return res.json({ success: true, data: plans });
+    }
+  } catch (err) {
+    console.error("getAllMiningPlans error:", err);
+    return res.status(500).json({ success: false, message: "server_error", detail: err.message });
+  }
+};
+////////////////////////////////////////////////////////////////////////////////////////////
+export const buyMiningPlan = async (req, res) => {
+  try {
+    const { userId, levels /* array of levels or single number */, paymentTxHash } = req.body;
+    if (!userId || !levels) return res.status(400).json({ error: "userId and levels required" });
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: "user not found" });
+
+    const levelArray = Array.isArray(levels) ? levels : [levels];
+
+    const plans = await StackingPlan.find({ level: { $in: levelArray } });
+
+    if (plans.length === 0) return res.status(400).json({ error: "no plans found for provided levels" });
+
+    const createdTransactions = [];
+
+    for (const plan of plans) {
+      // Check if already purchased
+      const existing = user.purchases?.find(p => p.level === plan.level);
+      if (existing && existing.isPurchased) {
+        // skip or optionally provide feedback
+        continue;
+      }
+      // Add or update purchase record on user
+      const purchaseObj = {
+        level: plan.level,
+        investment: plan.investment,
+        totalEarning: plan.totalEarning,
+        earned: existing?.earned ?? 0,
+        lossAmount: plan.lossAmount,
+        isPurchased: true,
+        purchasedAt: new Date(),
+      };
+
+      if (existing) {
+        // update existing subdoc
+        Object.assign(existing, purchaseObj);
+      } else {
+        user.purchases = user.purchases || [];
+        user.purchases.push(purchaseObj);
+      }
+
+      // Create transaction record for purchase if you want
+      const tx = await Transaction.create({
+        userId: user._id,
+        fromUserId: user._id,
+        type: "plan_buy",
+        level: plan.level,
+        amount: plan.investment,
+        txHash: paymentTxHash || null,
+        createdAt: new Date(),
+      });
+      createdTransactions.push(tx);
+    }
+
+    await user.save();
+
+    return res.json({
+      success: true,
+      message: "Plans purchased successfully",
+      purchases: user.purchases.filter(p => p.isPurchased && levelArray.includes(p.level)),
+      transactions: createdTransactions,
+    });
+  } catch (err) {
+    console.error("buyMiningPlan error:", err);
+    return res.status(500).json({ success: false, message: "server_error", detail: err.message });
+  }
 };

@@ -21,6 +21,18 @@ const userSchema = new mongoose.Schema(
     binaryDirectTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', default: [] }], // Binary phase direct members
     currentBinaryPlan: { type: mongoose.Schema.Types.ObjectId, ref: 'Plan', default: null }, // Currently active binary plan
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet', unique: true, sparse: true }, // linked wallet
+    // inside user schema definition
+    purchases: [
+    {
+    level: { type: Number, required: true },
+    investment: { type: Number, required: true },
+    totalEarning: { type: Number, required: true },
+    earned: { type: Number, default: 0 }, // amount earned so far for this level by the user
+    lossAmount: { type: Number, required: true },
+    isPurchased: { type: Boolean, default: false },
+    purchasedAt: { type: Date },
+   }
+],
   },
   { timestamps: true }
 );

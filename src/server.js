@@ -8,7 +8,8 @@ import http from 'http';
 import { Server } from 'socket.io';
 // import Plan from './modules/binary/plans/Plan_model.js';
 // import { generatePlans } from './modules/binary/plans/seedPlans.js';
-import { reseedPlans } from './modules/binary/plans/seedPlans.js';
+// import { reseedPlans } from './modules/binary/plans/seedPlans.js';
+import { seedStackingPlans } from './seed/stackingSeedPlans.js';
 
 
 dotenv.config();
@@ -41,5 +42,6 @@ io.on('connection', (socket) => {
 export { io };
 server.listen(PORT, async () => {
   console.log(`🚀 Server is running on port ${PORT}`);
-  await reseedPlans(); // 🔹 Auto seed your plans here});
+  await seedStackingPlans(); // 🔹 Auto seed your plans here});
+  // await reseedPlans(); // 🔹 Auto seed your plans here});
 })
