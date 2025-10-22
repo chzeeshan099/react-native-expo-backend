@@ -237,6 +237,7 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
 ////////////////////////////////////////////////////////////////////////////////////////////
 export const buyMiningPlan = async (req, res) => {
   try {
+    console.log(req.body, 'buyMiningPlan_req_body');
     const { userId, levels /* array of levels or single number */, paymentTxHash } = req.body;
     if (!userId || !levels) return res.status(400).json({ error: "userId and levels required" });
 
