@@ -222,6 +222,7 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
       return {
         ...plan,
         isPurchased: !!up?.isPurchased,
+        status: up?.isPurchased ? "active" : "inActive",
         earned: up?.earned ?? 0,
         purchasedAt: up?.purchasedAt ?? null,
         teamSize: teamCounts[`level${plan.level}`] ?? 0,
