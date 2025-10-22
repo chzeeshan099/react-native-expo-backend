@@ -42,3 +42,19 @@ export const validateGetTeamStatsInputs = (data) => {
     msg: result?.error ? result?.error.details[0]?.message : null,
   };
 };
+export const validateAllStackingPlansWithTeamData = (data) => {
+  const Schema = Joi.object({
+      userId: Joi.string().required().messages({
+            'string.empty': MESSAGES?.REQUIRED_MESSAGE('userId'),
+        }),
+    walletAddress: Joi.string().required().messages({
+      'string.empty': MESSAGES?.REQUIRED_MESSAGE('walletAddress'),
+    }),
+  });
+
+  const result = Schema.validate(data);
+  return {
+    error: result?.error,
+    msg: result?.error ? result?.error.details[0]?.message : null,
+  };
+};

@@ -184,35 +184,54 @@ export const getTeamStats = async (req, res) => {
     }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////
-export const getAllMiningPlans = async (req, res) => {
-  try {
-    console.log("getAllMiningPlans called with body", req.body);
+export const getAllStackingPlansWithTeamData = async (req, res) => {
+ try {
+  console.log(req.body, 'getAllStackingPlansWithTeamData req.body');
+    const { userId, walletAddress } = req.body;
+
+    // 1️⃣ Get plans with user purchase info
     const plans = await StackingPlan.find().sort({ level: 1 }).lean();
-    const userId = req?.body?.userId || null;
-    // if user provided, attach purchase info
+    let userPurchases = {};
     if (userId) {
       const user = await User.findById(userId).lean();
-      const userPurchases = (user?.purchases || []).reduce((acc, p) => {
+      userPurchases = (user?.purchases || []).reduce((acc, p) => {
         acc[p.level] = p;
         return acc;
       }, {});
-      const withPurchase = plans.map(p => {
-        const up = userPurchases[p.level];
-        return {
-          ...p,
-          isPurchased: !!up?.isPurchased,
-          earned: up?.earned ?? 0,
-          purchasedAt: up?.purchasedAt ?? null,
-        };
-      });
-      return res.json({ success: true, data: withPurchase });
-    } else {
-      // no user: return plans as-is (frontend can call with userId)
-      return res.json({ success: true, data: plans });
     }
-  } catch (err) {
-    console.error("getAllMiningPlans error:", err);
-    return res.status(500).json({ success: false, message: "server_error", detail: err.message });
+
+    // 2️⃣ Get team sizes
+    const rootUser = await User.findOne({ walletAddress }).select("_id");
+    const MAX_LEVEL = 10;
+    const teamCounts = {};
+    let currentIds = [rootUser?._id];
+    for (let level = 1; level <= MAX_LEVEL; level++) {
+      const result = await User.aggregate([
+        { $match: { referredBy: { $in: currentIds } } },
+        { $group: { _id: null, count: { $sum: 1 }, users: { $push: "$_id" } } },
+      ]);
+      const count = result[0]?.count || 0;
+      const nextIds = result[0]?.users || [];
+      teamCounts[`level${level}`] = count;
+      currentIds = nextIds;
+    }
+
+    // 3️⃣ Merge both data sets
+    const merged = plans.map((plan) => {
+      const up = userPurchases[plan.level];
+      return {
+        ...plan,
+        isPurchased: !!up?.isPurchased,
+        earned: up?.earned ?? 0,
+        purchasedAt: up?.purchasedAt ?? null,
+        teamSize: teamCounts[`level${plan.level}`] ?? 0,
+      };
+    });
+
+    return res.json({ success: true, data: merged });
+  } catch (error) {
+    console.error("getPlansWithTeamData error:", error);
+    res.status(500).json({ success: false, message: "Server error" });
   }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////

@@ -183,7 +183,6 @@ export const getReferralsAtLevel = async (req, res) => {
 };
 
 // ✅ Get wallet details
-// ✅ Get wallet details
 export const getWallet = async (req, res) => {
   try {
     const id = req.params.id;
