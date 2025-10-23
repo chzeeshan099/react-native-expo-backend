@@ -3,9 +3,10 @@ import mongoose from "mongoose";
 import connectDB from "../src/config/db.js";
 import User from "../src/modules/auth/users/model.js";
 import Transaction from "../src/modules/transaction/model.js";
+import UserStackingPlan from "../src/modules/stacking/userStackingPlan.js";
 import Agenda from "agenda";
 
-const REF_PERCENT_PER_LEVEL = Array(15).fill(0.01);
+const REF_PERCENT_PER_LEVEL = Array(10).fill(0.01); // Changed from 15 to 10 levels
 console.log("Agenda worker started...");
 await connectDB();
 console.log("✅ MongoDB connected for Agenda worker");
@@ -14,7 +15,9 @@ const agenda = new Agenda({ db: { address: process.env.MONGO_URI } });
 
 agenda.define("referralBonus", async (job) => {
   const { minerId, amount } = job.attrs.data;
-  console.log(`👷 Processing referralBonus job: minerId=${minerId}, amount=${amount}`);
+  console.log(
+    `👷 Processing referralBonus job: minerId=${minerId}, amount=${amount}`
+  );
   try {
     let current = await User.findById(minerId);
     if (!current) {
@@ -22,15 +25,22 @@ agenda.define("referralBonus", async (job) => {
       return;
     }
     let level = 1;
-    while (current?.referredBy && level <= 15) {
+    while (current?.referredBy && level <= 10) {
+      // Changed from 15 to 10 levels
       let upline = await User.findById(current.referredBy);
       if (!upline) {
-        console.error(`❌ Upline not found for user ${current._id} at level ${level}`);
+        console.error(
+          `❌ Upline not found for user ${current._id} at level ${level}`
+        );
         break;
       }
 
       // Find upline's purchase record for THIS level
-      const purchase = (upline.purchases || []).find(p => p.level === level && p.isPurchased);
+      const purchase = await UserStackingPlan.findOne({
+        userId: upline._id,
+        level: level,
+        isPurchased: true,
+      });
 
       if (purchase && upline.status === "active") {
         // calculate bonus
@@ -41,14 +51,18 @@ agenda.define("referralBonus", async (job) => {
           // ensure plan hasn't been fully earned already
           const remaining = purchase.totalEarning - (purchase.earned || 0);
           if (remaining <= 0) {
-            console.log(`ℹ️ Upline ${upline._id} level ${level} already completed earnings.`);
+            console.log(
+              `ℹ️ Upline ${upline._id} level ${level} already completed earnings.`
+            );
           } else {
             // actual credit is min(bonus, remaining)
             const credit = Math.min(bonus, remaining);
 
             // Reset or update todayIncome as you did elsewhere
             const today = new Date().toDateString();
-            const lastDate = upline.wallet.todayIncomeDate ? new Date(upline.wallet.todayIncomeDate).toDateString() : null;
+            const lastDate = upline.wallet.todayIncomeDate
+              ? new Date(upline.wallet.todayIncomeDate).toDateString()
+              : null;
             if (lastDate !== today) {
               upline.wallet.todayIncome = 0;
               upline.wallet.todayIncomeDate = new Date();
@@ -60,7 +74,7 @@ agenda.define("referralBonus", async (job) => {
             upline.wallet.todayIncome += credit;
 
             // update purchase.earned
-            purchase.earned = +( (purchase.earned || 0) + credit ).toFixed(8);
+            purchase.earned = +((purchase.earned || 0) + credit).toFixed(8);
 
             // if purchase now reached/exceeded totalEarning, mark stop (you can set a flag)
             if (purchase.earned >= purchase.totalEarning) {
@@ -68,10 +82,12 @@ agenda.define("referralBonus", async (job) => {
               purchase.earned = purchase.totalEarning; // clamp
               // Optionally mark isPurchased false or set a 'completed' flag:
               purchase.completed = true;
-              console.log(`✅ Upline ${upline._id} completed earnings for level ${level}`);
+              console.log(
+                `✅ Upline ${upline._id} completed earnings for level ${level}`
+              );
             }
 
-            await upline.save();
+            await Promise.all([upline.save(), purchase.save()]);
 
             await Transaction.create({
               userId: upline._id,
@@ -81,15 +97,21 @@ agenda.define("referralBonus", async (job) => {
               amount: credit,
             });
 
-            console.log(`💸 Level ${level} bonus ${credit} sent to ${upline._id}`);
+            console.log(
+              `💸 Level ${level} bonus ${credit} sent to ${upline._id}`
+            );
           }
         }
       } else {
         // No purchase for this level OR upline not active
         if (!purchase) {
-          console.log(`ℹ️ Upline ${upline._id} at level ${level} has not purchased level ${level} — skipping.`);
+          console.log(
+            `ℹ️ Upline ${upline._id} at level ${level} has not purchased level ${level} — skipping.`
+          );
         } else if (upline.status !== "active") {
-          console.log(`ℹ️ Upline ${upline._id} at level ${level} not active — skipping.`);
+          console.log(
+            `ℹ️ Upline ${upline._id} at level ${level} not active — skipping.`
+          );
         }
       }
 
@@ -103,11 +125,11 @@ agenda.define("referralBonus", async (job) => {
   }
 });
 
-agenda.on('ready', async () => {
-  console.log('Agenda is ready and starting to process jobs...');
+agenda.on("ready", async () => {
+  console.log("Agenda is ready and starting to process jobs...");
   await agenda.start();
 });
 
-agenda.on('error', (err) => {
-  console.error('Agenda error:', err);
+agenda.on("error", (err) => {
+  console.error("Agenda error:", err);
 });

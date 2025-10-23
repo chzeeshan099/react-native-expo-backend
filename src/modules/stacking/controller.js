@@ -1,200 +1,223 @@
-import agenda from '../../queues/MiningReferralQueue.js';
-import { io } from '../../server.js';
-import User from '../auth/users/model.js';
-import Transaction from '../transaction/model.js';
-import { ethers } from 'ethers';
+import agenda from "../../queues/MiningReferralQueue.js";
+import { io } from "../../server.js";
+import User from "../auth/users/model.js";
+import Transaction from "../transaction/model.js";
+import { ethers } from "ethers";
 import StackingPlan from "./stackingPlansModel.js";
-
-
+import UserStackingPlan from "./userStackingPlan.js";
 
 const MINING_COOLDOWN_MINUTES = 1;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-const PLATFORM_FEE_ADDRESS = (process.env.PLATFORM_FEE_ADDRESS || "").toLowerCase();
+const PLATFORM_FEE_ADDRESS = (
+  process.env.PLATFORM_FEE_ADDRESS || ""
+).toLowerCase();
 const FEE_AMOUNT_BNB = ethers.parseUnits("0.00001", "ether");
 const MIN_CONFIRMATIONS = parseInt(process.env.MIN_FEE_CONFIRMATIONS, 10);
 export const miningController = async (req, res) => {
-    try {
-        console.log(req.body, 'req.bodyreq.body')
-        const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
-        const miner = await User.findById(userId).populate("wallet");
-        if (!miner) return res.status(404).json({ error: 'miner not found' });
-        // Cooldown check
-        const now = new Date(miningTime);
-        const lastMining = miner.miningTime ? new Date(miner.miningTime) : null;
-        const diffMinutes = lastMining ? (now - lastMining) / (1000 * 60) : Infinity;
+  try {
+    console.log(req.body, "req.bodyreq.body");
+    const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
+    const miner = await User.findById(userId).populate("wallet");
+    if (!miner) return res.status(404).json({ error: "miner not found" });
+    // Cooldown check
+    const now = new Date(miningTime);
+    const lastMining = miner.miningTime ? new Date(miner.miningTime) : null;
+    const diffMinutes = lastMining
+      ? (now - lastMining) / (1000 * 60)
+      : Infinity;
 
-        if (diffMinutes < MINING_COOLDOWN_MINUTES) {
-            return res.status(400).json({
-                error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.`
-            });
-        }
-        // Prevent replay: check if feeTxHash is already used
-        const existingFee = await Transaction.findOne({ txHash: feeTxHash, type: 'fee' });
-        if (existingFee) {
-            return res.status(400).json({ error: 'Fee transaction already used' });
-        }
-
-        // ------------- VERIFY ON-CHAIN -------------
-        const tx = await provider.getTransaction(feeTxHash);
-        if (!tx) {
-            return res.status(400).json({ error: 'Fee transaction not found on chain' });
-        }
-
-        // Ensure tx.from belongs to miner (either passed walletAddress or miner.walletAddress)
-        const fromAddress = (tx.from || "").toLowerCase();
-        const expectedFrom = (walletAddress || miner.walletAddress || "").toLowerCase();
-        if (!fromAddress || expectedFrom !== fromAddress) {
-            return res.status(400).json({ error: 'Fee tx sender mismatch' });
-        }
-
-        const toAddress = (tx.to || "").toLowerCase();
-        if (toAddress !== PLATFORM_FEE_ADDRESS) {
-            return res.status(400).json({ error: 'Fee tx receiver mismatch' });
-        }
-
-        // value check (BigInt compare in ethers v6)
-        if (!tx.value || tx.value !== FEE_AMOUNT_BNB) {
-            console.log("TX VALUE:", tx.value.toString(), "EXPECTED:", FEE_AMOUNT_BNB.toString());
-            return res.status(400).json({ error: 'Fee tx amount mismatch' });
-        }
-
-
-        // Receipt & confirmations
-        const receipt = await provider.getTransactionReceipt(feeTxHash);
-        if (!receipt || receipt.status !== 1) {
-            return res.status(400).json({ error: 'Fee tx not mined or reverted' });
-        }
-        if (MIN_CONFIRMATIONS > 0) {
-            const latestBlock = await provider.getBlockNumber();
-            const confirmations = latestBlock - receipt.blockNumber + 1;
-            if (confirmations < MIN_CONFIRMATIONS) {
-                return res.status(400).json({ error: `Fee tx needs ${MIN_CONFIRMATIONS} confirmations. Currently ${confirmations}` });
-            }
-        }
-        // ------------- END VERIFY ---------------
-        // ✅ Reset todayIncome if date changed
-        const today = new Date().toDateString();
-        const lastDate = miner.wallet.todayIncomeDate
-            ? new Date(miner.wallet.todayIncomeDate).toDateString()
-            : null;
-
-        if (lastDate !== today) {
-            miner.wallet.todayIncome = 0;
-            miner.wallet.todayIncomeDate = new Date();
-        }
-
-        // ✅ Add mining earnings & todayIncome
-        miner.wallet.miningEarnings += amount;
-        miner.wallet.balance += amount;
-        miner.wallet.todayIncome += amount;
-        miner.miningTime = now;
-        miner.status = 'active';
-        await miner.save();
-
-        // Emit wallet update once
-        io.to(miner._id.toString()).emit('walletUpdated', {
-            wallet: miner.wallet,
-            status: miner.status,
-            miningTime: miner.miningTime,
-            userId: miner._id.toString(),
-            referredBy: miner.referredBy,
-            walletAddress: miner.walletAddress,
-        });
-
-        await Transaction.create({
-            userId: miner._id,
-            fromUserId: miner._id,
-            type: 'mining',
-            amount,
-            txHash: null,
-            createdAt: new Date(),
-        });
-        // to see jobs in agenda
-        // const jobs = await agenda.jobs({ name: 'referralBonus' });
-        // console.log(jobs, 'jobsjobs');
-
-        // ✅ Job queue wallet upliners update in background jobs 
-        agenda.now("referralBonus", {
-            minerId: miner._id,
-            amount,
-        })
-            .catch((err) => {
-                console.error("Failed to schedule referralBonus job in Agenda:", err);
-            });
-
-        return res.json({
-            success: true,
-            message: '🎉 Mining successful! Referral bonuses will be processed in background.',
-            wallet: miner.wallet,
-            status: miner.status,
-            miningTime: miner.miningTime,
-            userId: miner._id.toString(),
-            referredBy: miner.referredBy,
-            walletAddress: miner.walletAddress,
-        });
-    } catch (err) {
-        console.error('Mining error:', err);
-        return res.status(500).json({ error: 'internal_server_error', detail: err.message });
+    if (diffMinutes < MINING_COOLDOWN_MINUTES) {
+      return res.status(400).json({
+        error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.`,
+      });
     }
+    // Prevent replay: check if feeTxHash is already used
+    const existingFee = await Transaction.findOne({
+      txHash: feeTxHash,
+      type: "fee",
+    });
+    if (existingFee) {
+      return res.status(400).json({ error: "Fee transaction already used" });
+    }
+
+    // ------------- VERIFY ON-CHAIN -------------
+    const tx = await provider.getTransaction(feeTxHash);
+    if (!tx) {
+      return res
+        .status(400)
+        .json({ error: "Fee transaction not found on chain" });
+    }
+
+    // Ensure tx.from belongs to miner (either passed walletAddress or miner.walletAddress)
+    const fromAddress = (tx.from || "").toLowerCase();
+    const expectedFrom = (
+      walletAddress ||
+      miner.walletAddress ||
+      ""
+    ).toLowerCase();
+    if (!fromAddress || expectedFrom !== fromAddress) {
+      return res.status(400).json({ error: "Fee tx sender mismatch" });
+    }
+
+    const toAddress = (tx.to || "").toLowerCase();
+    if (toAddress !== PLATFORM_FEE_ADDRESS) {
+      return res.status(400).json({ error: "Fee tx receiver mismatch" });
+    }
+
+    // value check (BigInt compare in ethers v6)
+    if (!tx.value || tx.value !== FEE_AMOUNT_BNB) {
+      console.log(
+        "TX VALUE:",
+        tx.value.toString(),
+        "EXPECTED:",
+        FEE_AMOUNT_BNB.toString()
+      );
+      return res.status(400).json({ error: "Fee tx amount mismatch" });
+    }
+
+    // Receipt & confirmations
+    const receipt = await provider.getTransactionReceipt(feeTxHash);
+    if (!receipt || receipt.status !== 1) {
+      return res.status(400).json({ error: "Fee tx not mined or reverted" });
+    }
+    if (MIN_CONFIRMATIONS > 0) {
+      const latestBlock = await provider.getBlockNumber();
+      const confirmations = latestBlock - receipt.blockNumber + 1;
+      if (confirmations < MIN_CONFIRMATIONS) {
+        return res
+          .status(400)
+          .json({
+            error: `Fee tx needs ${MIN_CONFIRMATIONS} confirmations. Currently ${confirmations}`,
+          });
+      }
+    }
+    // ------------- END VERIFY ---------------
+    // ✅ Reset todayIncome if date changed
+    const today = new Date().toDateString();
+    const lastDate = miner.wallet.todayIncomeDate
+      ? new Date(miner.wallet.todayIncomeDate).toDateString()
+      : null;
+
+    if (lastDate !== today) {
+      miner.wallet.todayIncome = 0;
+      miner.wallet.todayIncomeDate = new Date();
+    }
+
+    // ✅ Add mining earnings & todayIncome
+    miner.wallet.miningEarnings += amount;
+    miner.wallet.balance += amount;
+    miner.wallet.todayIncome += amount;
+    miner.miningTime = now;
+    miner.status = "active";
+    await miner.save();
+
+    // Emit wallet update once
+    io.to(miner._id.toString()).emit("walletUpdated", {
+      wallet: miner.wallet,
+      status: miner.status,
+      miningTime: miner.miningTime,
+      userId: miner._id.toString(),
+      referredBy: miner.referredBy,
+      walletAddress: miner.walletAddress,
+    });
+
+    await Transaction.create({
+      userId: miner._id,
+      fromUserId: miner._id,
+      type: "mining",
+      amount,
+      txHash: null,
+      createdAt: new Date(),
+    });
+    // to see jobs in agenda
+    // const jobs = await agenda.jobs({ name: 'referralBonus' });
+    // console.log(jobs, 'jobsjobs');
+
+    // ✅ Job queue wallet upliners update in background jobs
+    agenda
+      .now("referralBonus", {
+        minerId: miner._id,
+        amount,
+      })
+      .catch((err) => {
+        console.error("Failed to schedule referralBonus job in Agenda:", err);
+      });
+
+    return res.json({
+      success: true,
+      message:
+        "🎉 Mining successful! Referral bonuses will be processed in background.",
+      wallet: miner.wallet,
+      status: miner.status,
+      miningTime: miner.miningTime,
+      userId: miner._id.toString(),
+      referredBy: miner.referredBy,
+      walletAddress: miner.walletAddress,
+    });
+  } catch (err) {
+    console.error("Mining error:", err);
+    return res
+      .status(500)
+      .json({ error: "internal_server_error", detail: err.message });
+  }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////
 export const getTeamStats = async (req, res) => {
-    try {
-        const { walletAddress } = req.body;
-        const rootUser = await User.findOne({ walletAddress });
-        if (!rootUser) {
-            return res.status(404).json({
-                success: false,
-                message: Messages?.USER_NOT_EXIST_MESSAGE,
-            });
-        }
-
-        let currentLevelUsers = [rootUser._id];
-        let communityCount = 0;
-        let directTeamCount = 0;
-
-        for (let i = 1; i <= 15; i++) {
-            const users = await User.find({ referredBy: { $in: currentLevelUsers } });
-
-            if (i === 1) {
-                directTeamCount = users.length;
-            }
-
-            communityCount += users.length;
-
-            currentLevelUsers = users.map(u => u._id);
-            if (currentLevelUsers.length === 0) break;
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Fetch data successfully",
-            data: {
-                directTeam: directTeamCount,
-                communitySize: communityCount
-            }
-        });
-
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({
-            success: false,
-            message: Messages?.SERVER_ERROR_MESSAGE,
-        });
+  try {
+    const { walletAddress } = req.body;
+    const rootUser = await User.findOne({ walletAddress });
+    if (!rootUser) {
+      return res.status(404).json({
+        success: false,
+        message: Messages?.USER_NOT_EXIST_MESSAGE,
+      });
     }
+
+    let currentLevelUsers = [rootUser._id];
+    let communityCount = 0;
+    let directTeamCount = 0;
+
+    for (let i = 1; i <= 15; i++) {
+      const users = await User.find({ referredBy: { $in: currentLevelUsers } });
+
+      if (i === 1) {
+        directTeamCount = users.length;
+      }
+
+      communityCount += users.length;
+
+      currentLevelUsers = users.map((u) => u._id);
+      if (currentLevelUsers.length === 0) break;
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Fetch data successfully",
+      data: {
+        directTeam: directTeamCount,
+        communitySize: communityCount,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      success: false,
+      message: Messages?.SERVER_ERROR_MESSAGE,
+    });
+  }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////
 export const getAllStackingPlansWithTeamData = async (req, res) => {
- try {
-  console.log(req.body, 'getAllStackingPlansWithTeamData req.body');
+  try {
+    console.log(req.body, "getAllStackingPlansWithTeamData req.body");
     const { userId, walletAddress } = req.body;
 
     // 1️⃣ Get plans with user purchase info
     const plans = await StackingPlan.find().sort({ level: 1 }).lean();
     let userPurchases = {};
     if (userId) {
-      const user = await User.findById(userId).lean();
-      userPurchases = (user?.purchases || []).reduce((acc, p) => {
+      const purchases = await UserStackingPlan.find({ userId }).lean();
+      userPurchases = purchases.reduce((acc, p) => {
         acc[p.level] = p;
         return acc;
       }, {});
@@ -238,9 +261,14 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
 ////////////////////////////////////////////////////////////////////////////////////////////
 export const buyMiningPlan = async (req, res) => {
   try {
-    console.log(req.body, 'buyMiningPlan_req_body');
-    const { userId, levels /* array of levels or single number */, paymentTxHash } = req.body;
-    if (!userId || !levels) return res.status(400).json({ error: "userId and levels required" });
+    console.log(req.body, "buyMiningPlan_req_body");
+    const {
+      userId,
+      levels /* array of levels or single number */,
+      paymentTxHash,
+    } = req.body;
+    if (!userId || !levels)
+      return res.status(400).json({ error: "userId and levels required" });
 
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ error: "user not found" });
@@ -249,19 +277,27 @@ export const buyMiningPlan = async (req, res) => {
 
     const plans = await StackingPlan.find({ level: { $in: levelArray } });
 
-    if (plans.length === 0) return res.status(400).json({ error: "no plans found for provided levels" });
+    if (plans.length === 0)
+      return res
+        .status(400)
+        .json({ error: "no plans found for provided levels" });
 
     const createdTransactions = [];
 
     for (const plan of plans) {
       // Check if already purchased
-      const existing = user.purchases?.find(p => p.level === plan.level);
+      const existing = await UserStackingPlan.findOne({
+        userId: user._id,
+        level: plan.level,
+      });
       if (existing && existing.isPurchased) {
         // skip or optionally provide feedback
         continue;
       }
-      // Add or update purchase record on user
+
+      // Create or update purchase record
       const purchaseObj = {
+        userId: user._id,
         level: plan.level,
         investment: plan.investment,
         totalEarning: plan.totalEarning,
@@ -272,11 +308,10 @@ export const buyMiningPlan = async (req, res) => {
       };
 
       if (existing) {
-        // update existing subdoc
-        Object.assign(existing, purchaseObj);
+        // update existing document
+        await UserStackingPlan.findByIdAndUpdate(existing._id, purchaseObj);
       } else {
-        user.purchases = user.purchases || [];
-        user.purchases.push(purchaseObj);
+        await UserStackingPlan.create(purchaseObj);
       }
 
       // Create transaction record for purchase if you want
@@ -292,16 +327,22 @@ export const buyMiningPlan = async (req, res) => {
       createdTransactions.push(tx);
     }
 
-    await user.save();
+    const userPurchases = await UserStackingPlan.find({
+      userId: user._id,
+      level: { $in: levelArray },
+      isPurchased: true,
+    });
 
     return res.json({
       success: true,
       message: "Plans purchased successfully",
-      purchases: user.purchases.filter(p => p.isPurchased && levelArray.includes(p.level)),
+      purchases: userPurchases,
       transactions: createdTransactions,
     });
   } catch (err) {
     console.error("buyMiningPlan error:", err);
-    return res.status(500).json({ success: false, message: "server_error", detail: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: "server_error", detail: err.message });
   }
 };
