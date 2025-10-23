@@ -6,7 +6,20 @@ import Transaction from "../src/modules/transaction/model.js";
 import UserStackingPlan from "../src/modules/stacking/userStackingPlan.js";
 import Agenda from "agenda";
 
-const REF_PERCENT_PER_LEVEL = Array(10).fill(0.01); // Changed from 15 to 10 levels
+// Referral percentage per level (in % form)
+const REF_PERCENT_PER_LEVEL = [
+  2, // Level 1
+  1, // Level 2
+  0.5, // Level 3
+  0.2, // Level 4
+  0.2, // Level 5
+  0.2, // Level 6
+  0.2, // Level 7
+  0.2, // Level 8
+  0.2, // Level 9
+  0.2, // Level 10
+];
+
 console.log("Agenda worker started...");
 await connectDB();
 console.log("✅ MongoDB connected for Agenda worker");
@@ -43,9 +56,11 @@ agenda.define("referralBonus", async (job) => {
       });
 
       if (purchase && upline.status === "active") {
-        // calculate bonus
-        const percent = REF_PERCENT_PER_LEVEL[level - 1] || 0;
-        const bonus = +(amount * percent).toFixed(8); // keep precision
+        // Get percentage and convert to decimal
+        const percent = (REF_PERCENT_PER_LEVEL[level - 1] || 0) / 100;
+
+        // Calculate bonus in decimal form
+        const bonus = +(amount * percent).toFixed(8);
 
         if (bonus > 0) {
           // ensure plan hasn't been fully earned already
@@ -82,12 +97,13 @@ agenda.define("referralBonus", async (job) => {
               purchase.earned = purchase.totalEarning; // clamp
               // Optionally mark isPurchased false or set a 'completed' flag:
               purchase.completed = true;
+              purchase.status = "inActive";
               console.log(
                 `✅ Upline ${upline._id} completed earnings for level ${level}`
               );
             }
-
-            await Promise.all([upline.save(), purchase.save()]);
+            console.log(upline.wallet,'upliner_wallet')
+            await Promise.all([upline.save(),upline.wallet.save(), purchase.save()]);
 
             await Transaction.create({
               userId: upline._id,

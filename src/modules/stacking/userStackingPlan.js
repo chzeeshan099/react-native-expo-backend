@@ -13,7 +13,10 @@ const userStackingPlanSchema = new mongoose.Schema(
     earned: { type: Number, default: 0 },
     lossAmount: { type: Number, required: true },
     isPurchased: { type: Boolean, default: true },
+    completed: { type: Boolean, default: false },
     purchasedAt: { type: Date, default: Date.now },
+    purchaseCount: { type: Number, default: 0 },
+    status: { type: String, enum: ["active", "inActive"], default: "inActive" },
   },
   { timestamps: true }
 );
