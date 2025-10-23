@@ -5,6 +5,7 @@ import User from "../src/modules/auth/users/model.js";
 import Transaction from "../src/modules/transaction/model.js";
 import UserStackingPlan from "../src/modules/stacking/userStackingPlan.js";
 import Agenda from "agenda";
+import wallet from "../src/modules/wallet/model.js";
 
 // Referral percentage per level (in % form)
 const REF_PERCENT_PER_LEVEL = [
@@ -27,23 +28,29 @@ console.log("✅ MongoDB connected for Agenda worker");
 const agenda = new Agenda({ db: { address: process.env.MONGO_URI } });
 
 agenda.define("referralBonus", async (job) => {
+  console.log("👷 Starting referralBonus job...");
   const { minerId, amount } = job.attrs.data;
   console.log(
     `👷 Processing referralBonus job: minerId=${minerId}, amount=${amount}`
   );
   try {
     let current = await User.findById(minerId).populate("wallet");
+    console.log('test11111')
     if (!current) {
       console.error(`❌ Miner not found: ${minerId}`);
       return;
     }
+     console.log('test22222')
     if (!current.wallet) {
       console.error(`❌ Wallet not found for miner: ${minerId}`);
       return;
     }
+     console.log('test333333')
+   
     let level = 1;
     while (current?.referredBy && level <= 10) {
       // Changed from 15 to 10 levels
+       console.log('test44444')
       let upline = await User.findById(current.referredBy).populate("wallet");
       if (!upline) {
         console.error(
@@ -51,12 +58,14 @@ agenda.define("referralBonus", async (job) => {
         );
         break;
       }
+       console.log('test55555')
       if (!upline.wallet) {
         console.error(
           `❌ Wallet not found for upline ${upline._id} at level ${level}`
         );
         continue;
       }
+       console.log('test66666')
 
       // Find upline's purchase record for THIS level
       const purchase = await UserStackingPlan.findOne({
@@ -64,14 +73,14 @@ agenda.define("referralBonus", async (job) => {
         level: level,
         isPurchased: true,
       });
-
+      console.log(purchase, "upline_purchase_record");
       if (purchase && upline.status === "active") {
         // Get percentage and convert to decimal
         const percent = (REF_PERCENT_PER_LEVEL[level - 1] || 0) / 100;
 
         // Calculate bonus in decimal form
         const bonus = +(amount * percent).toFixed(8);
-
+        console.log(bonus, "bonus_amount");
         if (bonus > 0) {
           // ensure plan hasn't been fully earned already
           const remaining = purchase.totalEarning - (purchase.earned || 0);

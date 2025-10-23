@@ -44,7 +44,7 @@ const userSchema = new mongoose.Schema(
 
 // ✅ Add indexes after defining schema
 userSchema.index({ referredBy: 1 }); // For faster referral tree lookups
-userSchema.index({ walletAddress: 1 }); // Optional but useful for wallet-based searches
+// userSchema.index({ walletAddress: 1 }); // Optional but useful for wallet-based searches
 
 const User = mongoose.model("User", userSchema);
 export default User;
