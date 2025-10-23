@@ -8,7 +8,8 @@
     "start": "node src/server.js",
    "start:worker": "node workers/miningWorker.js",
     "dev:worker": "nodemon workers/miningWorker.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "dev:all": "concurrently \"npm run dev\" \"npm run dev:worker\""
   },
   "keywords": [],
   "author": "",

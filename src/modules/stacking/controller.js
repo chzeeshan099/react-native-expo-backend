@@ -135,14 +135,18 @@ export const miningController = async (req, res) => {
     // console.log(jobs, 'jobsjobs');
 
     // ✅ Job queue wallet upliners update in background jobs
-    agenda
-      .now("referralBonus", {
+    try {
+      console.log("Scheduling referralBonus job in Agenda");
+      const job = await agenda.now("referralBonus", {
         minerId: miner._id,
         amount,
-      })
-      .catch((err) => {
-        console.error("Failed to schedule referralBonus job in Agenda:", err);
       });
+      console.log(`✅ Referral bonus job ${job}`);
+      console.log(`✅ Referral bonus job scheduled with ID: ${job.attrs._id}`);
+    } catch (err) {
+      console.error("Failed to schedule referralBonus job in Agenda:", err);
+      // Don't throw error, just log it since mining was successful
+    }
 
     return res.json({
       success: true,

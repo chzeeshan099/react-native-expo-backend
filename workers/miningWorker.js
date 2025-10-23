@@ -32,20 +32,30 @@ agenda.define("referralBonus", async (job) => {
     `👷 Processing referralBonus job: minerId=${minerId}, amount=${amount}`
   );
   try {
-    let current = await User.findById(minerId);
+    let current = await User.findById(minerId).populate("wallet");
     if (!current) {
       console.error(`❌ Miner not found: ${minerId}`);
+      return;
+    }
+    if (!current.wallet) {
+      console.error(`❌ Wallet not found for miner: ${minerId}`);
       return;
     }
     let level = 1;
     while (current?.referredBy && level <= 10) {
       // Changed from 15 to 10 levels
-      let upline = await User.findById(current.referredBy);
+      let upline = await User.findById(current.referredBy).populate("wallet");
       if (!upline) {
         console.error(
           `❌ Upline not found for user ${current._id} at level ${level}`
         );
         break;
+      }
+      if (!upline.wallet) {
+        console.error(
+          `❌ Wallet not found for upline ${upline._id} at level ${level}`
+        );
+        continue;
       }
 
       // Find upline's purchase record for THIS level
@@ -102,8 +112,12 @@ agenda.define("referralBonus", async (job) => {
                 `✅ Upline ${upline._id} completed earnings for level ${level}`
               );
             }
-            console.log(upline.wallet,'upliner_wallet')
-            await Promise.all([upline.save(),upline.wallet.save(), purchase.save()]);
+            console.log(upline.wallet, "upliner_wallet");
+            await Promise.all([
+              upline.save(),
+              upline.wallet.save(),
+              purchase.save(),
+            ]);
 
             await Transaction.create({
               userId: upline._id,
