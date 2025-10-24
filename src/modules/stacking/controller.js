@@ -5,8 +5,9 @@ import Transaction from "../transaction/model.js";
 import { ethers } from "ethers";
 import StackingPlan from "./stackingPlansModel.js";
 import UserStackingPlan from "./userStackingPlan.js";
+import { miningQueue } from "../../queues/miningQueue.js";
 
-const MINING_COOLDOWN_MINUTES = 1;
+const MINING_COOLDOWN_MINUTES = 2;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const PLATFORM_FEE_ADDRESS = (
   process.env.PLATFORM_FEE_ADDRESS || ""
@@ -136,13 +137,20 @@ export const miningController = async (req, res) => {
 
     // ✅ Job queue wallet upliners update in background jobs
     try {
-      console.log("Scheduling referralBonus job in Agenda");
-      const job = await agenda.now("referralBonus", {
-        minerId: miner._id,
-        amount,
-      });
-      console.log(`✅ Referral bonus job ${job}`);
-      console.log(`✅ Referral bonus job scheduled with ID: ${job.attrs._id}`);
+       // Schedule job for 8 hours later
+       console.log("Scheduling deactivateUser job in miningQueue");
+       await miningQueue.add(
+        'deactivateUser',
+        { userId },
+        { delay: 1 * 60 * 1000 } // 1 minute
+         );
+      // console.log("Scheduling referralBonus job in Agenda");
+      // const job = await agenda.now("referralBonus", {
+      //   minerId: miner._id,
+      //   amount,
+      // });
+      // console.log(`✅ Referral bonus job ${job}`);
+      // console.log(`✅ Referral bonus job scheduled with ID: ${job.attrs._id}`);
     } catch (err) {
       console.error("Failed to schedule referralBonus job in Agenda:", err);
       // Don't throw error, just log it since mining was successful
