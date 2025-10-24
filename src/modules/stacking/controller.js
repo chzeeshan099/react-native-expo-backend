@@ -142,7 +142,8 @@ export const miningController = async (req, res) => {
        await miningQueue.add(
         'autoInactiveUser',
         { userId },
-        { delay: 2 * 60 * 1000 } // 2 minute
+        { delay: 2 * 60 * 1000 }, // 2 minute
+        {removeOnComplete: true}
          );
       // console.log("Scheduling referralBonus job in Agenda");
       // const job = await agenda.now("referralBonus", {
