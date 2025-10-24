@@ -140,9 +140,9 @@ export const miningController = async (req, res) => {
        // Schedule job for 8 hours later
        console.log("Scheduling deactivateUser job in miningQueue");
        await miningQueue.add(
-        'deactivateUser',
+        'autoInactiveUser',
         { userId },
-        { delay: 1 * 60 * 1000 } // 1 minute
+        { delay: 2 * 60 * 1000 } // 2 minute
          );
       // console.log("Scheduling referralBonus job in Agenda");
       // const job = await agenda.now("referralBonus", {

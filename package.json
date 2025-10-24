@@ -6,8 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/server.js",
-    "start:worker": "node src/queues/miningWorker.js",
-    "dev:worker": "nodemon src/queues/miningWorker.js",
+    "start:worker": "node worker.js",
+    "dev:worker": "nodemon worker.js",
     "dev": "nodemon src/server.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run dev:worker\""
   },

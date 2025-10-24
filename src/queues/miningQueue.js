@@ -1,14 +1,19 @@
-import { Queue } from 'bullmq';
-import { Redis } from 'ioredis';
+import { Queue } from "bullmq";
+import redis from "../config/redis.js";
 
-// Redis connection
-export const connection = new Redis({
-  host: process.env.REDIS_HOST || '127.0.0.1',
-  port: process.env.REDIS_PORT || 6379,
-  password: process.env.REDIS_PASSWORD || undefined,
-});
+const queueOptions = {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 1000,
+    },
+    removeOnComplete: true,
+  },
+};
 
 // Queue setup
-export const miningQueue = new Queue('miningQueue', { connection });
+export const miningQueue = new Queue("miningQueue", queueOptions);
 
-console.log('✅ Connected to Redis successfully!');
+console.log("✅ Mining Queue connected to Redis successfully!");
