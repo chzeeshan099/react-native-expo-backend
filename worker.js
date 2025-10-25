@@ -16,7 +16,7 @@ if (!process.env.RENDER) {
 
 // Debug environment variables
 console.log("🔍 Environment check:");
-console.log("- REDIS_URL:", process.env.REDIS_URL ? "✅ Found" : "❌ Not found");
+console.log("- REDIS_URL:", process.env.UPSTASH_REDIS_REST_URL ? "✅ Found" : "❌ Not found");
 console.log("- MONGO_URI:", process.env.MONGO_URI ? "✅ Found" : "❌ Not found");
 console.log("- Available env vars:", Object.keys(process.env).length);
 
