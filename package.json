@@ -16,6 +16,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@upstash/redis": "^1.35.6",
     "agenda": "^5.0.0",
     "bcryptjs": "^3.0.2",
     "bullmq": "^5.61.0",
