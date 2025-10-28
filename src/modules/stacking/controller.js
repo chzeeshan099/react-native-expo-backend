@@ -9,7 +9,7 @@ import miningCommissionQueue from "../../queues/miningCommissionQueue.js";
 import statusQueue from "../../queues/statusQueue.js";
 // import { miningQueue } from "../../queues/miningQueue.js";
 
-const MINING_COOLDOWN_MINUTES = 2;
+const MINING_COOLDOWN_MINUTES = 5;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const PLATFORM_FEE_ADDRESS = (
   process.env.PLATFORM_FEE_ADDRESS || ""
@@ -145,7 +145,7 @@ export const miningController = async (req, res) => {
       await statusQueue.add(
         "status-update-queue",
         { userId },
-        { delay: 2 * 60 * 1000 },
+        { delay: 5 * 60 * 1000 },
         { removeOnComplete: true }
       );
       ////////////////////////////////////////////////////////////////

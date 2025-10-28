@@ -17,11 +17,14 @@ if (!redisUrl) {
 }
 
 console.log("🔗 Connecting to Redis:", redisUrl);
-
+// ✅ Upstash support (TLS for rediss://)
+   const isUpstash = redisUrl.startsWith("rediss://");
 // 🟢 FIX: Add `maxRetriesPerRequest: null`
+
 const redis = new Redis(redisUrl, {
   maxRetriesPerRequest: null, // REQUIRED for BullMQ
-  enableReadyCheck: false, // optional (speeds up connection)
+  enableReadyCheck: false,
+  tls: isUpstash ? {} : undefined, // 👈 Enable TLS only if Upstash
 });
 
 redis.on("connect", () => console.log("✅ Connected to Redis"));
