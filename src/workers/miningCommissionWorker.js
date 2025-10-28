@@ -1,6 +1,10 @@
 import { Worker } from "bullmq";
 import redis from "../queues/redis.js";
 import { distributeCommission } from "../services/miningCommissionService.js";
+// import dotenv from 'dotenv';
+import connectDB from "../config/db.js";
+// dotenv.config();
+connectDB();
 
 const miningCommissionWorker = new Worker(
   "mining-commission-queue",

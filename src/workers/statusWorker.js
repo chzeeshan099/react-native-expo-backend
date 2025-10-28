@@ -1,6 +1,10 @@
 import { Worker } from "bullmq";
 import redis from "../queues/redis.js";
 import { markUserInactive } from "../services/statusService.js";
+// import dotenv from 'dotenv';
+import connectDB from "../config/db.js";
+// dotenv.config();
+connectDB();
 
 const statusWorker = new Worker(
   "status-update-queue",
