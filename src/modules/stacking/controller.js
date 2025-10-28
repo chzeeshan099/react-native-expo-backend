@@ -1,11 +1,13 @@
-import agenda from "../../queues/MiningReferralQueue.js";
+// import agenda from "../../queues/MiningReferralQueue.js";
 import { io } from "../../server.js";
 import User from "../auth/users/model.js";
 import Transaction from "../transaction/model.js";
 import { ethers } from "ethers";
 import StackingPlan from "./stackingPlansModel.js";
 import UserStackingPlan from "./userStackingPlan.js";
-import { miningQueue } from "../../queues/miningQueue.js";
+import miningCommissionQueue from "../../queues/miningCommissionQueue.js";
+import statusQueue from "../../queues/statusQueue.js";
+// import { miningQueue } from "../../queues/miningQueue.js";
 
 const MINING_COOLDOWN_MINUTES = 2;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
@@ -137,14 +139,22 @@ export const miningController = async (req, res) => {
 
     // ✅ Job queue wallet upliners update in background jobs
     try {
-       // Schedule job for 8 hours later
-       console.log("Scheduling deactivateUser job in miningQueue");
-       await miningQueue.add(
-        'autoInactiveUser',
+      // Schedule job for 8 hours later
+      console.log("Scheduling deactivateUser job in miningQueue");
+      await miningCommissionQueue.add("give-commission", { userId }, { removeOnComplete: true });
+      await statusQueue.add(
+        "status-update-queue",
         { userId },
-        { delay: 2 * 60 * 1000 }, // 2 minute
-        {removeOnComplete: true}
-         );
+        { delay: 1 * 60 * 1000 },
+        { removeOnComplete: true }
+      );
+      ////////////////////////////////////////////////////////////////
+      // await miningQueue.add(
+      //   "autoInactiveUser",
+      //   { userId },
+      //   { delay: 2 * 60 * 1000 }, // 2 minute
+      //   { removeOnComplete: true }
+      // );
       // console.log("Scheduling referralBonus job in Agenda");
       // const job = await agenda.now("referralBonus", {
       //   minerId: miner._id,

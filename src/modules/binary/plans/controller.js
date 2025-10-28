@@ -1,7 +1,7 @@
 import Plan from "./Plan_model.js";
 import UserPlan from "./UserPlan_model.js";
 import Wallet from "../../wallet/model.js";
-import { handleBuyPlan } from "../service.js";
+// import { handleBuyPlan } from "../service.js";
 
 
 
@@ -54,12 +54,12 @@ export const buyPlan = async (req, res) => {
 
     // ✅ Run each plan sequentially to maintain order
     for (const planItem of plansToBuy) {
-      const result = await handleBuyPlan({
-        userId,
-        planId: planItem.planId,
-        clientAmount: planItem.clientAmount,
-        paymentId: planItem.paymentId || null,
-      });
+      // const result = await handleBuyPlan({
+      //   userId,
+      //   planId: planItem.planId,
+      //   clientAmount: planItem.clientAmount,
+      //   paymentId: planItem.paymentId || null,
+      // });
             console.log("Plan purchase result:", result);
 
 

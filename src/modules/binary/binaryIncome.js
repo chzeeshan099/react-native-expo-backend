@@ -138,12 +138,12 @@ export const checkAndAutoUpgrade = async (userId, currentLevel) => {
     // Check if team count meets upgrade threshold
     if (userPlan.teamCount >= userPlan.nextUpgradeAt) {
       // Auto upgrade to next level
-      await handleBuyPlan({
-        userId,
-        planId: plan._id,
-        clientAmount: plan.upgradeAmount,
-        session,
-      });
+      // await handleBuyPlan({
+      //   userId,
+      //   planId: plan._id,
+      //   clientAmount: plan.upgradeAmount,
+      //   session,
+      // });
     }
 
     await session.commitTransaction();
