@@ -119,11 +119,11 @@ export const distributeCommission = async (userId, amount) => {
             purchase.save(),
           ]);
 
-          // await Transaction.create({
-          //   userId: upliner,
-          //   amount: bonus,
-          //   type: `Level ${level} commission`,
-          // });
+          await Transaction.create({
+            userId: upliner,
+            amount: credit,
+            type:'mining_commession',
+          });
         }
       }
     }
