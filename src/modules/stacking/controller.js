@@ -144,7 +144,7 @@ export const miningController = async (req, res) => {
       await miningCommissionQueue.add("give-commission", { userId }, { removeOnComplete: true });
       await statusQueue.add(
         "status-update-queue",
-        { userId },
+        { userId , amount },
         { delay: 1 * 60 * 1000 },
         { removeOnComplete: true }
       );

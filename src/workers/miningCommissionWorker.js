@@ -9,7 +9,7 @@ connectDB();
 const miningCommissionWorker = new Worker(
   "mining-commission-queue",
   async (job) => {
-    const { userId } = job.data;
+    const { userId , amount} = job.data;
     await distributeCommission(userId);
   },
   { connection: redis }
