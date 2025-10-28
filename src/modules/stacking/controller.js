@@ -141,11 +141,11 @@ export const miningController = async (req, res) => {
     try {
       // Schedule job for 8 hours later
       console.log("Scheduling deactivateUser job in miningQueue");
-      await miningCommissionQueue.add("give-commission", { userId }, { removeOnComplete: true });
+      await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
       await statusQueue.add(
         "status-update-queue",
-        { userId , amount },
-        { delay: 1 * 60 * 1000 },
+        { userId },
+        { delay: 2 * 60 * 1000 },
         { removeOnComplete: true }
       );
       ////////////////////////////////////////////////////////////////

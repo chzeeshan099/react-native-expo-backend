@@ -10,7 +10,7 @@ const miningCommissionWorker = new Worker(
   "mining-commission-queue",
   async (job) => {
     const { userId , amount} = job.data;
-    await distributeCommission(userId);
+    await distributeCommission(userId , amount);
   },
   { connection: redis }
 );
