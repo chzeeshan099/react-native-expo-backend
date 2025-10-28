@@ -18,6 +18,7 @@ const REF_PERCENT_PER_LEVEL = [
 ];
 
 export const distributeCommission = async (userId, amount) => {
+  try {
   console.log(amount,'amountttt')
   console.log(`💰 Distributing commission for user ${userId}`);
 
@@ -26,6 +27,7 @@ export const distributeCommission = async (userId, amount) => {
   if (!user || !user.referredBy) return;
 
   let upliner = user.referredBy;
+  console.log(upliner,'uplinerrrrr');
   let level = 1;
 
   while (upliner && level <= 10) {
@@ -117,11 +119,11 @@ export const distributeCommission = async (userId, amount) => {
             purchase.save(),
           ]);
 
-          await Transaction.create({
-            userId: upliner,
-            amount: bonus,
-            type: `Level ${level} commission`,
-          });
+          // await Transaction.create({
+          //   userId: upliner,
+          //   amount: bonus,
+          //   type: `Level ${level} commission`,
+          // });
         }
       }
     }
@@ -129,5 +131,10 @@ export const distributeCommission = async (userId, amount) => {
     const next = await User.findById(upliner);
     upliner = next?.referredBy;
     level++;
+  }
+
+  } catch (error) {
+    console.error("Error in distributeCommission:", error);
+    throw error;
   }
 };
