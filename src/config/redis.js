@@ -9,7 +9,8 @@ const __dirname = dirname(__filename);
 dotenv.config({ path: resolve(__dirname, "../../.env") });
 
 // Get Redis URL
-const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
+const redisUrl = process.env.REDIS_URL ;
+// const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
 
 if (!redisUrl) {
   console.error("❌ Missing REDIS_URL in .env");

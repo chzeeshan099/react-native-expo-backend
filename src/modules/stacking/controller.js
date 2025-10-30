@@ -151,13 +151,13 @@ export const miningController = async (req, res) => {
     try {
       // Schedule job for 8 hours later
       console.log("Scheduling deactivateUser job in miningQueue");
-      // await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
-      // await statusQueue.add(
-      //   "status-update-queue",
-      //   { userId },
-      //   { delay: 5 * 60 * 1000 },
-      //   { removeOnComplete: true }
-      // );
+      await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
+      await statusQueue.add(
+        "status-update-queue",
+        { userId },
+        { delay: 5 * 60 * 1000 },
+        { removeOnComplete: true }
+      );
     } catch (err) {
       console.error("Failed to schedule referralBonus job in Agenda:", err);
       // Don't throw error, just log it since mining was successful
