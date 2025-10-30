@@ -147,35 +147,17 @@ export const miningController = async (req, res) => {
       txHash: null,
       createdAt: new Date(),
     });
-    // to see jobs in agenda
-    // const jobs = await agenda.jobs({ name: 'referralBonus' });
-    // console.log(jobs, 'jobsjobs');
-
     // ✅ Job queue wallet upliners update in background jobs
     try {
       // Schedule job for 8 hours later
       console.log("Scheduling deactivateUser job in miningQueue");
-      await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
-      await statusQueue.add(
-        "status-update-queue",
-        { userId },
-        { delay: 5 * 60 * 1000 },
-        { removeOnComplete: true }
-      );
-      ////////////////////////////////////////////////////////////////
-      // await miningQueue.add(
-      //   "autoInactiveUser",
+      // await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
+      // await statusQueue.add(
+      //   "status-update-queue",
       //   { userId },
-      //   { delay: 2 * 60 * 1000 }, // 2 minute
+      //   { delay: 5 * 60 * 1000 },
       //   { removeOnComplete: true }
       // );
-      // console.log("Scheduling referralBonus job in Agenda");
-      // const job = await agenda.now("referralBonus", {
-      //   minerId: miner._id,
-      //   amount,
-      // });
-      // console.log(`✅ Referral bonus job ${job}`);
-      // console.log(`✅ Referral bonus job scheduled with ID: ${job.attrs._id}`);
     } catch (err) {
       console.error("Failed to schedule referralBonus job in Agenda:", err);
       // Don't throw error, just log it since mining was successful
