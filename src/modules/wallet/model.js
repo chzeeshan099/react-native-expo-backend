@@ -5,21 +5,26 @@ const txSchema = new mongoose.Schema({
     date: { type: Date, default: Date.now },
     meta: { type: Object, default: {} }
 });
+const roundTo8 = (v) => {
+  if (typeof v !== "number" || isNaN(v)) return 0;
+  return parseFloat(v.toFixed(8));
+};
 // Wallet.js
 const walletSchema = new mongoose.Schema({
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true },
-    miningEarnings: { type: Number, default: 0.00 },
-    referralEarnings: { type: Number, default: 0.00 },
-    balance: { type: Number, default: 0.00 },
-    stakingAmount: { type: Number, default: 10.00 },
-    todayIncome: { type: Number, default: 0.00 },
-    totalDeposit: { type: Number, default: 0.00 },
-    totalWithdraw: { type: Number, default: 0.00 },
-    binaryIncome: { type: Number, default: 0.00 },
-    gamingIncome: { type: Number, default: 0.00 },
-    lossIncome: { type: Number, default: 0.00 }, // Missed income due to direct member condition not fulfilled
-    todayIncomeDate: { type: Date, default: () => new Date() },
-    transactions: [txSchema]
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true },
+  miningEarnings: { type: Number, default: 0.00, set: roundTo8 },
+  referralEarnings: { type: Number, default: 0.00, set: roundTo8 },
+  balance: { type: Number, default: 0.00, set: roundTo8 },
+  stakingAmount: { type: Number, default: 10.00, set: roundTo8 },
+  todayIncome: { type: Number, default: 0.00, set: roundTo8 },
+  totalDeposit: { type: Number, default: 0.00, set: roundTo8 },
+  totalWithdraw: { type: Number, default: 0.00, set: roundTo8 },
+  binaryIncome: { type: Number, default: 0.00, set: roundTo8 },
+  gamingIncome: { type: Number, default: 0.00, set: roundTo8 },
+  lossIncome: { type: Number, default: 0.00, set: roundTo8 },
+  todayIncomeDate: { type: Date, default: () => new Date() },
+  transactions: [txSchema],
 }, { timestamps: true });
+
 
 export default mongoose.model('Wallet', walletSchema);
