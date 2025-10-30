@@ -7,6 +7,7 @@ import StackingPlan from "./stackingPlansModel.js";
 import UserStackingPlan from "./userStackingPlan.js";
 import miningCommissionQueue from "../../queues/miningCommissionQueue.js";
 import statusQueue from "../../queues/statusQueue.js";
+import { formatTime } from "../../utils/formateTime.js";
 // import { miningQueue } from "../../queues/miningQueue.js";
 
 const MINING_COOLDOWN_MINUTES = 5;
@@ -24,15 +25,18 @@ export const miningController = async (req, res) => {
     console.log(miner, "minerminerminer");
     if (!miner) return res.status(404).json({ error: "miner not found" });
     // Cooldown check
-    const now = new Date(miningTime);
+   const now = miningTime ? new Date(miningTime) : new Date();
     const lastMining = miner.miningTime ? new Date(miner.miningTime) : null;
     const diffMinutes = lastMining
       ? (now - lastMining) / (1000 * 60)
       : Infinity;
 
     if (diffMinutes < MINING_COOLDOWN_MINUTES) {
+      const remaining =Math.ceil( MINING_COOLDOWN_MINUTES - diffMinutes);
+      const time = formatTime(remaining);
       return res.status(400).json({
-        error: `Mining not allowed. ${MINING_COOLDOWN_MINUTES} minutes not completed yet.`,
+        success: false,
+        message: `Mining not allowed. Try again in  ${time}  minutes.`
       });
     }
     // Prevent replay: check if feeTxHash is already used
@@ -167,7 +171,7 @@ export const miningController = async (req, res) => {
       // Don't throw error, just log it since mining was successful
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       message:
         "🎉 Mining successful! Referral bonuses will be processed in background.",
