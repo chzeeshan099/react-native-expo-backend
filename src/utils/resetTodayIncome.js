@@ -1,27 +1,46 @@
 import moment from "moment-timezone";
 import Wallet from "../modules/wallet/model.js";
 
-export async function resetTodayIncome(user) {
-  if (!user) return user;
+export async function resetTodayIncome(userID) {
+  try {
+    if (!userID) {
+      console.warn("⚠️ resetTodayIncome called without userID");
+      return null;
+    }
 
-  // ✅ Find the user's wallet
-  const wallet = await Wallet.findOne({ user: user._id });
-  if (!wallet) return user; // agar wallet hi nahi mila
+    const todayDubai = moment().tz("Asia/Dubai").format("YYYY-MM-DD");
 
-  // ✅ Get Dubai date for today & wallet's last reset date
-  const todayDubai = moment().tz("Asia/Dubai").format("YYYY-MM-DD");
-  const lastDateDubai = wallet.todayIncomeDate
-    ? moment(wallet.todayIncomeDate).tz("Asia/Dubai").format("YYYY-MM-DD")
-    : null;
+    // ✅ Only reset if todayIncomeDate is not today
+    const wallet = await Wallet.findOneAndUpdate(
+      {
+        user: userID,
+        $expr: {
+          $ne: [
+            {
+              $dateToString: { format: "%Y-%m-%d", date: "$todayIncomeDate", timezone: "Asia/Dubai" },
+            },
+            todayDubai,
+          ],
+        },
+      },
+      {
+        $set: {
+          todayIncome: 0.00,
+          todayIncomeDate: moment().tz("Asia/Dubai").toDate(),
+        },
+      },
+      { new: true } // returns the updated wallet
+    );
 
-  if (lastDateDubai !== todayDubai) {
-    wallet.todayIncome = 0.0;
-    wallet.todayIncomeDate = moment().tz("Asia/Dubai").toDate();
-    await wallet.save();
+    if (wallet) {
+      console.log(`✅ Today income reset for userID: ${userID}`);
+    } else {
+      console.log(`⏸️ No reset needed — same Dubai date for userID: ${userID}`);
+    }
+
+    return wallet;
+  } catch (error) {
+    console.error(`❌ Error in resetTodayIncome for userID ${userID}:`, error);
+    return null;
   }
-
-  // ✅ user ke sath wallet return karo
-  // Handle both Mongoose documents and plain objects
-  const userObj = user.toObject ? user.toObject() : user;
-  return { ...userObj, wallet };
 }

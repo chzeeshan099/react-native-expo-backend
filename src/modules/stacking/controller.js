@@ -8,6 +8,7 @@ import UserStackingPlan from "./userStackingPlan.js";
 import miningCommissionQueue from "../../queues/miningCommissionQueue.js";
 import statusQueue from "../../queues/statusQueue.js";
 import { formatTime } from "../../utils/formateTime.js";
+import { resetTodayIncome } from "../../utils/resetTodayIncome.js";
 // import { miningQueue } from "../../queues/miningQueue.js";
 
 const MINING_COOLDOWN_MINUTES = 5;
@@ -21,6 +22,7 @@ export const miningController = async (req, res) => {
   try {
     console.log(req.body, "req.bodyreq.body");
     const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
+    await resetTodayIncome(userId);
     const miner = await User.findById(userId).populate("wallet");
     console.log(miner, "minerminerminer");
     if (!miner){
@@ -111,15 +113,9 @@ export const miningController = async (req, res) => {
     // }
     // ------------- END VERIFY ---------------
     // ✅ Reset todayIncome if date changed
-    const today = new Date().toDateString();
-    const lastDate = miner.wallet.todayIncomeDate
-      ? new Date(miner.wallet.todayIncomeDate).toDateString()
-      : null;
-    console.log(miner.wallet, "miner_wallet_1");
-    if (lastDate !== today) {
-      miner.wallet.todayIncome = 0;
-      miner.wallet.todayIncomeDate = new Date();
-    }
+    //////////////////
+
+    /////////////////
     console.log(miner.wallet, "miner_wallet_2");
     // ✅ Add mining earnings & todayIncome
     miner.wallet.miningEarnings += amount;

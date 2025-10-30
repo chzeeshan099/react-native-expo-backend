@@ -2,6 +2,7 @@ import User from "../modules/auth/users/model.js";
 import Transaction from "../modules/transaction/model.js";
 import wallet from "../modules/wallet/model.js";
 import UserStackingPlan from "../modules/stacking/userStackingPlan.js";
+import { resetTodayIncome } from "../utils/resetTodayIncome.js";
 
 // Referral percentage per level (in % form)
 const REF_PERCENT_PER_LEVEL = [
@@ -43,6 +44,7 @@ export const distributeCommission = async (userId, amount) => {
     let level = 1;
 
     while (upliner && level <= 10) {
+      await resetTodayIncome(upliner?._id)
       let upline = await User.findById(upliner).populate("wallet");
       if (!upline) {
         console.error(
@@ -95,17 +97,6 @@ export const distributeCommission = async (userId, amount) => {
             // actual credit is min(bonus, remaining)
             const credit = Math.min(bonus, remaining);
             console.log(credit, "credit_amount");
-
-            // Reset or update todayIncome as you did elsewhere
-            const today = new Date().toDateString();
-            const lastDate = upline.wallet.todayIncomeDate
-              ? new Date(upline.wallet.todayIncomeDate).toDateString()
-              : null;
-
-            if (lastDate !== today) {
-              upline.wallet.todayIncome = 0;
-              upline.wallet.todayIncomeDate = new Date();
-            }
 
             // credit wallet
             upline.wallet.referralEarnings += credit;

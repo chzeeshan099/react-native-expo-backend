@@ -100,7 +100,7 @@ export const verifySignature = async (req, res) => {
     }
     // ✅ Reset wallet todayIncome if needed before login response
     // Do not overwrite user, just call resetTodayIncome for wallet if needed
-    await resetTodayIncome(user); // If this mutates and saves, fine. If not, adjust resetTodayIncome to do so.
+    await resetTodayIncome(user?._id); // If this mutates and saves, fine. If not, adjust resetTodayIncome to do so.
 
     // ✅ same message as signed by frontend
     const message = `Login with wallet. Nonce: ${user.nonce}`;
@@ -191,17 +191,12 @@ export const getWallet = async (req, res) => {
         .status(404)
         .json({ error: Messages?.REQUIRED_MESSAGE("userID") });
     }
-
+    await resetTodayIncome(id);
     // 👉 user ke sath wallet populate karna
     let user = await User.findById(id).populate("wallet");
 
     if (!user) {
       return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
-    }
-
-    // ✅ wallet resetTodayIncome me bhejna (user nahi)
-    if (user.wallet) {
-      user.wallet = await resetTodayIncome(user.wallet);
     }
 
     return res.json({ wallet: user.wallet });
@@ -250,7 +245,7 @@ export const getUserByID = async (req, res) => {
         .status(404)
         .json({ error: Messages?.REQUIRED_MESSAGE("userID") });
     }
-
+     await resetTodayIncome(id);
     // ✅ populate wallet + userPlans (without lean())
     const user = await User.findById(id).populate("wallet").populate({
       path: "currentBinaryPlan",
@@ -261,9 +256,6 @@ export const getUserByID = async (req, res) => {
       return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
     }
 
-    // ✅ Optional: Reset today's income first
-    const userWithUpdatedWallet = await resetTodayIncome(user);
-    user.wallet = userWithUpdatedWallet.wallet;
     console.log(user, "useruseruseruseru");
     // Get all user plans and their corresponding plan details
     let userPlans = await UserPlan.find({
