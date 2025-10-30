@@ -23,7 +23,12 @@ export const miningController = async (req, res) => {
     const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
     const miner = await User.findById(userId).populate("wallet");
     console.log(miner, "minerminerminer");
-    if (!miner) return res.status(404).json({ error: "miner not found" });
+    if (!miner){
+      return res.status(400).json({
+        success: false,
+        message: `miner not found.`
+      });
+    } 
     // Cooldown check
    const now = miningTime ? new Date(miningTime) : new Date();
     const lastMining = miner.miningTime ? new Date(miner.miningTime) : null;
@@ -45,15 +50,19 @@ export const miningController = async (req, res) => {
     //   type: "fee",
     // });
     // if (existingFee) {
-    //   return res.status(400).json({ error: "Fee transaction already used" });
+    //   return res.status(400).json({
+    // success:false ,
+    //   message: "Fee transaction already used"
+    //  });
     // }
 
     // ------------- VERIFY ON-CHAIN -------------
     // const tx = await provider.getTransaction(feeTxHash);
     // if (!tx) {
-    //   return res
-    //     .status(400)
-    //     .json({ error: "Fee transaction not found on chain" });
+    //   return res.status(400).json({
+    // success:false ,
+    //  message: "Fee transaction not found on chain" 
+    // });
     // }
 
     // // Ensure tx.from belongs to miner (either passed walletAddress or miner.walletAddress)
@@ -64,12 +73,12 @@ export const miningController = async (req, res) => {
     //   ""
     // ).toLowerCase();
     // if (!fromAddress || expectedFrom !== fromAddress) {
-    //   return res.status(400).json({ error: "Fee tx sender mismatch" });
+    //   return res.status(400).json({success:false , message: "Fee tx sender mismatch" });
     // }
 
     // const toAddress = (tx.to || "").toLowerCase();
     // if (toAddress !== PLATFORM_FEE_ADDRESS) {
-    //   return res.status(400).json({ error: "Fee tx receiver mismatch" });
+    //   return res.status(400).json({success:false , message: "Fee tx receiver mismatch" });
     // }
 
     // // value check (BigInt compare in ethers v6)
@@ -80,13 +89,13 @@ export const miningController = async (req, res) => {
     //     "EXPECTED:",
     //     FEE_AMOUNT_BNB.toString()
     //   );
-    //   return res.status(400).json({ error: "Fee tx amount mismatch" });
+    //   return res.status(400).json({success:false , message: "Fee tx amount mismatch" });
     // }
 
     // // Receipt & confirmations
     // const receipt = await provider.getTransactionReceipt(feeTxHash);
     // if (!receipt || receipt.status !== 1) {
-    //   return res.status(400).json({ error: "Fee tx not mined or reverted" });
+    //   return res.status(400).json({success:false , message: "Fee tx not mined or reverted" });
     // }
     // if (MIN_CONFIRMATIONS > 0) {
     //   const latestBlock = await provider.getBlockNumber();
@@ -95,7 +104,8 @@ export const miningController = async (req, res) => {
     //     return res
     //       .status(400)
     //       .json({
-    //         error: `Fee tx needs ${MIN_CONFIRMATIONS} confirmations. Currently ${confirmations}`,
+    // success:false ,
+    //         message: `Fee tx needs ${MIN_CONFIRMATIONS} confirmations. Currently ${confirmations}`,
     //       });
     //   }
     // }
