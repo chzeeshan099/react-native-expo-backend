@@ -234,9 +234,11 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
 
     // 1️⃣ Get plans with user purchase info
     const plans = await StackingPlan.find().sort({ level: 1 }).lean();
+    console.log(plans, "plansplansplans");
     let userPurchases = {};
     if (userId) {
       const purchases = await UserStackingPlan.find({ userId }).lean();
+      console.log(purchases, "user_purchases_purchasesssss");
       userPurchases = purchases.reduce((acc, p) => {
         acc[p.level] = p;
         return acc;
@@ -258,7 +260,7 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
       teamCounts[`level${level}`] = count;
       currentIds = nextIds;
     }
-
+    console.log(userPurchases, "userPurchasesuserPurchases");
     // 3️⃣ Merge both data sets
     const merged = plans.map((plan) => {
       const up = userPurchases[plan.level];
@@ -267,6 +269,7 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
         isPurchased: !!up?.isPurchased,
         status: up?.isPurchased ? "active" : "inActive",
         earned: up?.earned ?? 0,
+        lossAmount: up?.lossAmount ?? 0,
         purchasedAt: up?.purchasedAt ?? null,
         teamSize: teamCounts[`level${plan.level}`] ?? 0,
       };

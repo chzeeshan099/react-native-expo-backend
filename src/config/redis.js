@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
-import { Redis } from "ioredis";
+import { Redis  } from "ioredis";
 
 // Load .env file
 const __filename = fileURLToPath(import.meta.url);
@@ -21,14 +21,24 @@ console.log("🔗 Connecting to Redis:", redisUrl);
    const isUpstash = redisUrl.startsWith("rediss://");
 // 🟢 FIX: Add `maxRetriesPerRequest: null`
 
+// ✅ Safe and auto-reconnecting Redis instance
 const redis = new Redis(redisUrl, {
-  maxRetriesPerRequest: null, // REQUIRED for BullMQ
+  connectTimeout: 10000, // wait up to 10 seconds
+  maxRetriesPerRequest: null, // required for BullMQ
   enableReadyCheck: false,
-  tls: isUpstash ? {} : undefined, // 👈 Enable TLS only if Upstash
+  tls: isUpstash ? {} : undefined,
+  retryStrategy: (times) => {
+    const delay = Math.min(times * 200, 2000);
+    console.log(`🔄 Redis reconnect attempt #${times}, retrying in ${delay}ms`);
+    return delay;
+  },
 });
 
+// Event listeners for better visibility
 redis.on("connect", () => console.log("✅ Connected to Redis"));
-redis.on("error", (err) => console.error("❌ Redis connection error:", err));
+redis.on("ready", () => console.log("🚀 Redis connection ready"));
+redis.on("error", (err) => console.error("❌ Redis error:", err.message));
+redis.on("end", () => console.warn("⚠️ Redis connection closed"));
 
 export default redis;
 
