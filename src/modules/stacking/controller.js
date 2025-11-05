@@ -8,15 +8,40 @@ import UserStackingPlan from "./userStackingPlan.js";
 import miningCommissionQueue from "../../queues/miningCommissionQueue.js";
 import statusQueue from "../../queues/statusQueue.js";
 import { formatTime } from "../../utils/formateTime.js";
+import moment from "moment-timezone";
 // import { miningQueue } from "../../queues/miningQueue.js";
 
-const MINING_COOLDOWN_MINUTES = 5;
+const MINING_COOLDOWN_MINUTES = 1;
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const PLATFORM_FEE_ADDRESS = (
   process.env.PLATFORM_FEE_ADDRESS || ""
 ).toLowerCase();
 const FEE_AMOUNT_BNB = ethers.parseUnits("0.00001", "ether");
 const MIN_CONFIRMATIONS = parseInt(process.env.MIN_FEE_CONFIRMATIONS, 10);
+export const miningTimerController = async (req, res) => {
+  try {
+    console.log('start_mining_timing_api')
+     // 🕒 current time (timezone optional — e.g. Asia/Karachi)
+    const now = moment().tz("Asia/Karachi");
+
+    // 🕛 next midnight (12 AM)
+    const nextCycle = moment(now).endOf("day").add(1, "second");
+
+    return res.status(200).json({
+      serverTime: now.toISOString(),
+      nextCycle: nextCycle.toISOString(),
+      formatted: {
+        server: now.format("YYYY-MM-DD HH:mm:ss"),
+        nextCycle: nextCycle.format("YYYY-MM-DD HH:mm:ss"),
+      },
+    });
+  } catch (err) {
+    console.error("Mining error:", err);
+    return res
+      .status(500)
+      .json({ error: "internal_server_error", detail: err.message });
+  }
+};
 export const miningController = async (req, res) => {
   try {
     console.log(req.body, "req.bodyreq.body");
@@ -117,14 +142,15 @@ export const miningController = async (req, res) => {
       : null;
     console.log(miner.wallet, "miner_wallet_1");
     if (lastDate !== today) {
-      miner.wallet.todayIncome = 0;
+      miner.wallet.todayMiningCommissionEarning = 0;
       miner.wallet.todayIncomeDate = new Date();
     }
     console.log(miner.wallet, "miner_wallet_2");
     // ✅ Add mining earnings & todayIncome
-    miner.wallet.miningEarnings += amount;
+    // miner.wallet.todayMiningCommissionEarning += amount;
+    // miner.wallet.miningEarnings += amount;
     miner.wallet.balance += amount;
-    miner.wallet.todayIncome += amount;
+    // miner.wallet.todayIncome += amount;
     miner.miningTime = now;
     miner.status = "active";
     await Promise.all([miner.save(), miner.wallet.save()]);
@@ -152,12 +178,12 @@ export const miningController = async (req, res) => {
       // Schedule job for 8 hours later
       console.log("Scheduling deactivateUser job in miningQueue");
       await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
-      await statusQueue.add(
-        "status-update-queue",
-        { userId },
-        { delay: 5 * 60 * 1000 },
-        { removeOnComplete: true }
-      );
+      // await statusQueue.add(
+      //   "status-update-queue",
+      //   { userId },
+      //   { delay: 1 * 60 * 1000 },
+      //   { removeOnComplete: true }
+      // );
     } catch (err) {
       console.error("Failed to schedule referralBonus job in Agenda:", err);
       // Don't throw error, just log it since mining was successful

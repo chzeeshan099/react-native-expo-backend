@@ -1,7 +1,12 @@
-import { Queue } from "bullmq";
+// src/queues/miningCommissionQueue.js
+import pkg from "bullmq";
+const { Queue } = pkg;
+
 import redis from "./redis.js";
 
-const miningCommissionQueue = new Queue("mining-commission-queue", {
+const QUEUE_NAME = "mining-commission-queue";
+
+const miningCommissionQueue = new Queue(QUEUE_NAME, {
   connection: redis,
   defaultJobOptions: {
     removeOnComplete: true,
@@ -10,5 +15,5 @@ const miningCommissionQueue = new Queue("mining-commission-queue", {
   },
 });
 
-console.log("✅ Mining Queue connected to Redis successfully!");
+console.log("✅ Mining Commission Queue initialized");
 export default miningCommissionQueue;

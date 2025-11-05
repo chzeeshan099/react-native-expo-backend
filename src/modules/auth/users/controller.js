@@ -133,6 +133,7 @@ export const verifySignature = async (req, res) => {
     return res.status(200).json({
       token,
       message: "Login successful",
+      status:user?.status,
       referralLink: user.referralLink,
       referralTree,
       walletAddress,
