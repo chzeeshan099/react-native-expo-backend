@@ -16,6 +16,7 @@ const walletSchema = new mongoose.Schema({
   referralEarnings: { type: Number, default: 0.00, set: roundTo8 },
   todayMiningCommissionEarning: { type: Number, default: 0.00, set: roundTo8 },
   yesterdayMiningCommissionEarning: { type: Number, default: 0.00, set: roundTo8 },
+  yesterdayMiningCommissionLoss: { type: Number, default: 0.00, set: roundTo8 },
   balance: { type: Number, default: 0.00, set: roundTo8 },
   stakingAmount: { type: Number, default: 10.00, set: roundTo8 },
   todayIncome: { type: Number, default: 0.00, set: roundTo8 },

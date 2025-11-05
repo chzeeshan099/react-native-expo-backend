@@ -38,7 +38,7 @@ const statusWorker = new Worker(
 
       const walletIds = users.map((u) => u.wallet).filter(Boolean);
       const wallets = await Wallet.find({ _id: { $in: walletIds } })
-        .select("_id balance todayMiningCommissionEarning yesterdayMiningCommissionEarning")
+        .select("_id balance todayMiningCommissionEarning yesterdayMiningCommissionLoss yesterdayMiningCommissionEarning")
         .lean();
 
       const walletMap = new Map(wallets.map((w) => [String(w._id), w]));
@@ -64,6 +64,7 @@ const statusWorker = new Worker(
                 $set: {
                   todayMiningCommissionEarning: 0,
                   yesterdayMiningCommissionEarning: 0,
+                  yesterdayMiningCommissionLoss: 0,
                 },
               },
             },
@@ -83,6 +84,7 @@ const statusWorker = new Worker(
                 $set: {
                   todayMiningCommissionEarning: 0,
                   yesterdayMiningCommissionEarning: 0,
+                  yesterdayMiningCommissionLoss:commission,
                 },
               },
             },
