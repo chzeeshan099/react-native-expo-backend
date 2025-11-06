@@ -14,25 +14,33 @@ const statusQueue = new Queue(QUEUE_NAME, {
   },
 });
 
-// ✅ Ensure repeatable job (12 AM Karachi)
+// ✅ Ensure repeatable job (2:30 PM Karachi)
 const ensureRepeatable = async () => {
   const schedulers = await statusQueue.getJobSchedulers();
-const hasDaily = schedulers.find((s) => s.name === "daily-reset");
+  console.log("Current scheduled jobs:", schedulers);
 
-
-  if (!hasDaily) {
-    await statusQueue.add(
-      "daily-reset",
-      {},
-      {
-        repeat: { cron: "0 0 * * *", tz: "Asia/Karachi" },
-        removeOnComplete: true,
-      }
-    );
-    console.log("✅ Daily Reset Job scheduled (midnight, Asia/Karachi)");
-  } else {
-    console.log("ℹ️ Daily Reset Job already scheduled.");
+  // ✅ Remove any existing daily-reset jobs (using new method)
+  for (const scheduler of schedulers) {
+    if (scheduler.name === "daily-reset") {
+      await statusQueue.removeJobScheduler(scheduler.id);
+      console.log("🗑️ Removed existing daily-reset job");
+    }
   }
+
+  // Add new job with correct timing
+  await statusQueue.add(
+    "daily-reset",
+    {},
+    {
+      repeat: { cron: "25 17 * * *", tz: "Asia/Karachi" },
+      removeOnComplete: true,
+    }
+  );
+  console.log("✅ Daily Reset Job scheduled (2:30 PM, Asia/Karachi)");
+
+  // Verify the job was scheduled
+  const updatedSchedulers = await statusQueue.getJobSchedulers();
+  console.log("Updated scheduled jobs:", updatedSchedulers);
 };
 
 await ensureRepeatable();
