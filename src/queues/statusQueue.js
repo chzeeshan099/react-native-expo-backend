@@ -32,7 +32,7 @@ const ensureRepeatable = async () => {
     "daily-reset",
     {},
     {
-      repeat: { cron: "25 17 * * *", tz: "Asia/Karachi" },
+      repeat: { cron: "0 0 * * *", tz: "Asia/Karachi" },
       removeOnComplete: true,
     }
   );
