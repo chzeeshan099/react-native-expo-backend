@@ -1,4 +1,4 @@
-import  Messages  from "../constants/messages.js";
+import  Messages  from "../config/messages.js";
 
 export class apiError {
     constructor(code, message, from, params) {

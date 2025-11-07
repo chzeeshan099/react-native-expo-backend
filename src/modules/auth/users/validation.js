@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import MESSAGES from '../../../constants/messages.js';
+import MESSAGES from '../../../config/messages.js';
 //getNonce validations
 export const validateGetNonceInputs = (data) => {
   const Schema = Joi.object({

@@ -7,7 +7,7 @@ import UserPlan from "../../binary/plans/UserPlan_model.js";
 import Plan from "../../binary/plans/Plan_model.js";
 
 import { resetTodayIncome } from "../../../utils/resetTodayIncome.js";
-import Messages from "../../../constants/messages.js";
+import Messages from "../../../config/messages.js";
 // Recursive referral tree (15 levels max)
 async function getReferralTree(userId, level = 1, maxLevel = 15) {
   if (level > maxLevel) return [];

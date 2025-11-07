@@ -3,7 +3,7 @@ import cors from 'cors';
 import authRoutes from './modules/auth/users/router.js';
 import stackingRoutes from './modules/stacking/router.js';
 import plansRoutes from './modules/binary/router.js';
-import Messages from './constants/messages.js';
+import Messages from './config/messages.js';
 
 
 const app = express();

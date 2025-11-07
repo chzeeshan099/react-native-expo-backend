@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import MESSAGES from '../../constants/messages.js';
+import MESSAGES from '../../config/messages.js';
 //mining api validations
 export const validateMiningInputs = (data) => {
     const Schema = Joi.object({
