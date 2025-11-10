@@ -2,6 +2,10 @@ import Plan from "./Plan_model.js";
 import UserPlan from "./UserPlan_model.js";
 import Wallet from "../../wallet/model.js";
 // import { handleBuyPlan } from "../service.js";
+import BinaryUser from "../model.js";
+import mongoose from "mongoose";
+
+
 
 
 
@@ -32,18 +36,23 @@ export const getAllPlans = async (req, res) => {
   }
 };
 
+// Helper function to find next available binary position
+async function getNextBinaryPosition() {
+  const lastUser = await BinaryUser.findOne().sort({ position: -1 }).lean();
+  return lastUser ? lastUser.position + 1 : 1;
+}
 
 // Buy a plan and add user to binary
 export const buyPlan = async (req, res) => {
   try {
-    console.log("Buy plan request received:", req.body);
+    console.log("🛒 Buy plan request:", req.body);
 
     const userId = req.params.userId;
-    console.log("UserID from params:", userId);
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "Missing userId parameter." });
+    }
 
     const planIds = req.body; // Array of plan IDs
-    console.log("Plan IDs to buy:", planIds);
-
     if (!Array.isArray(planIds) || planIds.length === 0) {
       return res.status(400).json({
         success: false,
@@ -51,25 +60,21 @@ export const buyPlan = async (req, res) => {
       });
     }
 
-    // ✅ Get all requested plans (sorted by level)
+    // ✅ Fetch all requested plans
     const requestedPlans = await Plan.find({ _id: { $in: planIds }, isActive: true }).sort({ level: 1 });
-  console.log("Requested Plans fetched:", requestedPlans);
     if (requestedPlans.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or inactive plan IDs provided.",
+        message: "Invalid or inactive plan IDs.",
       });
     }
 
-    // ✅ Get user's already purchased plans
+    // ✅ Fetch user's purchased plans
     const userPlans = await UserPlan.find({ userId }).populate("planId");
-    console.log("User's already purchased plans:", userPlans);
     const ownedLevels = userPlans.map((p) => p.planId.level);
-    console.log("User's owned plan levels:", ownedLevels);
 
-    // ✅ Prevent rebuying
+    // ✅ Prevent rebuy
     const alreadyOwned = requestedPlans.filter((p) => ownedLevels.includes(p.level));
-    console.log("Already owned requested plans:", alreadyOwned);
     if (alreadyOwned.length > 0) {
       return res.status(400).json({
         success: false,
@@ -77,33 +82,40 @@ export const buyPlan = async (req, res) => {
       });
     }
 
-    // ✅ Find user's current highest level
+    // ✅ Ensure sequence
     const highestOwned = ownedLevels.length > 0 ? Math.max(...ownedLevels) : 0;
     const nextRequiredLevel = highestOwned + 1;
-
-    // ✅ Check sequence (no skipping)
     const firstRequestedLevel = requestedPlans[0].level;
     if (firstRequestedLevel !== nextRequiredLevel) {
       return res.status(400).json({
         success: false,
-        message: `Please buy plans in correct order. You must start from level ${nextRequiredLevel}.`,
+        message: `You must buy plans in correct order. Start from level ${nextRequiredLevel}.`,
       });
     }
 
-    // ✅ Check if all requested plans are continuous sequence
-    const levels = requestedPlans.map((p) => p.level);
-    for (let i = 1; i < levels.length; i++) {
-      if (levels[i] !== levels[i - 1] + 1) {
-        return res.status(400).json({
-          success: false,
-          message: `Plans must be bought in consecutive order (found gap between level ${levels[i - 1]} and ${levels[i]}).`,
-        });
-      }
-    }
-
-    // ✅ Sequentially create user plans
+    // ✅ Create UserPlans and Binary entry if needed
     const results = [];
 
+    // Step 1️⃣ — Check if BinaryUser already exists for this user
+    let existingBinary = await BinaryUser.findOne({ userId });
+
+    if (!existingBinary) {
+      const position = await getNextBinaryPosition();
+
+      existingBinary = await BinaryUser.create({
+        userId: new mongoose.Types.ObjectId(userId),
+        position,
+        hasPaid: true,
+        level: 1,
+        packageAmount: requestedPlans[0].price,
+      });
+
+      console.log(`🌱 BinaryUser created for ${userId} at position ${position}`);
+    } else {
+      console.log(`⚙️ BinaryUser already exists for ${userId} (position ${existingBinary.position})`);
+    }
+
+    // Step 2️⃣ — Create UserPlan entries
     for (const plan of requestedPlans) {
       const newUserPlan = await UserPlan.create({
         userId,
@@ -120,13 +132,11 @@ export const buyPlan = async (req, res) => {
       });
 
       console.log(`✅ User ${userId} purchased Plan Level ${plan.level}`);
-
-      await new Promise((resolve) => setTimeout(resolve, 300)); // small delay for DB consistency
     }
 
     return res.status(200).json({
       success: true,
-      message: "All plans purchased successfully.",
+      message: "Plan(s) purchased and binary user updated successfully.",
       results,
     });
   } catch (error) {
