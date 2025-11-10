@@ -25,11 +25,13 @@ async function buildTree(binaryUser, depth = 15) {
 export const getBinaryTree = async (req, res) => {
   try {
     const userIdParam = req.params.userId;
+    console.log("Fetching binary tree for userId", userIdParam);
     if (!userIdParam)
       return res.status(400).json({ success: false, error: "userId is required" });
 
     // Try to find BinaryUser by the referenced userId first (common case)
     let root = await BinaryUser.findOne({ userId: userIdParam });
+    console.log("Root BinaryUser found:", root);
 
     // If not found, try treating the param as a BinaryUser document _id
     if (!root && mongoose.Types.ObjectId.isValid(userIdParam)) {

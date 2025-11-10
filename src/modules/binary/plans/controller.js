@@ -36,35 +36,92 @@ export const getAllPlans = async (req, res) => {
 // Buy a plan and add user to binary
 export const buyPlan = async (req, res) => {
   try {
-        console.log("Buy plan request received:", req.body);
+    console.log("Buy plan request received:", req.body);
 
     const userId = req.params.userId;
-        console.log("UserID from params:", userId);
+    console.log("UserID from params:", userId);
 
-    const { plansToBuy } = req.body;
+    const planIds = req.body; // Array of plan IDs
+    console.log("Plan IDs to buy:", planIds);
 
-    if (!plansToBuy || !Array.isArray(plansToBuy) || plansToBuy.length === 0) {
+    if (!Array.isArray(planIds) || planIds.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "Please provide plans to buy.",
+        message: "Please provide at least one plan ID to buy.",
       });
     }
 
+    // ✅ Get all requested plans (sorted by level)
+    const requestedPlans = await Plan.find({ _id: { $in: planIds }, isActive: true }).sort({ level: 1 });
+  console.log("Requested Plans fetched:", requestedPlans);
+    if (requestedPlans.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or inactive plan IDs provided.",
+      });
+    }
+
+    // ✅ Get user's already purchased plans
+    const userPlans = await UserPlan.find({ userId }).populate("planId");
+    console.log("User's already purchased plans:", userPlans);
+    const ownedLevels = userPlans.map((p) => p.planId.level);
+    console.log("User's owned plan levels:", ownedLevels);
+
+    // ✅ Prevent rebuying
+    const alreadyOwned = requestedPlans.filter((p) => ownedLevels.includes(p.level));
+    console.log("Already owned requested plans:", alreadyOwned);
+    if (alreadyOwned.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `You already own plan(s): ${alreadyOwned.map((p) => p.level).join(", ")}`,
+      });
+    }
+
+    // ✅ Find user's current highest level
+    const highestOwned = ownedLevels.length > 0 ? Math.max(...ownedLevels) : 0;
+    const nextRequiredLevel = highestOwned + 1;
+
+    // ✅ Check sequence (no skipping)
+    const firstRequestedLevel = requestedPlans[0].level;
+    if (firstRequestedLevel !== nextRequiredLevel) {
+      return res.status(400).json({
+        success: false,
+        message: `Please buy plans in correct order. You must start from level ${nextRequiredLevel}.`,
+      });
+    }
+
+    // ✅ Check if all requested plans are continuous sequence
+    const levels = requestedPlans.map((p) => p.level);
+    for (let i = 1; i < levels.length; i++) {
+      if (levels[i] !== levels[i - 1] + 1) {
+        return res.status(400).json({
+          success: false,
+          message: `Plans must be bought in consecutive order (found gap between level ${levels[i - 1]} and ${levels[i]}).`,
+        });
+      }
+    }
+
+    // ✅ Sequentially create user plans
     const results = [];
 
-    // ✅ Run each plan sequentially to maintain order
-    for (const planItem of plansToBuy) {
-      // const result = await handleBuyPlan({
-      //   userId,
-      //   planId: planItem.planId,
-      //   clientAmount: planItem.clientAmount,
-      //   paymentId: planItem.paymentId || null,
-      // });
-            console.log("Plan purchase result:", result);
+    for (const plan of requestedPlans) {
+      const newUserPlan = await UserPlan.create({
+        userId,
+        planId: plan._id,
+        currentLevel: plan.level,
+        totalIncome: 0,
+        remainingIncome: plan.maxIncome,
+      });
 
+      results.push({
+        planId: plan._id,
+        level: plan.level,
+        message: `✅ Plan ${plan.level} purchased successfully.`,
+      });
 
-      results.push(result);
-      await new Promise((resolve) => setTimeout(resolve, 300)); // small wait for DB commit
+      console.log(`✅ User ${userId} purchased Plan Level ${plan.level}`);
+
+      await new Promise((resolve) => setTimeout(resolve, 300)); // small delay for DB consistency
     }
 
     return res.status(200).json({
