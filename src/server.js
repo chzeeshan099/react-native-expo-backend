@@ -10,6 +10,7 @@ import { Server } from 'socket.io';
 // import { generatePlans } from './modules/binary/plans/seedPlans.js';
 // import { reseedPlans } from './modules/binary/plans/seedPlans.js';
 import { seedStackingPlans } from './seed/stackingSeedPlans.js';
+import stakingQueue from './queues/stakingQueue.js';
 
 
 dotenv.config();
@@ -37,6 +38,21 @@ io.on('connection', (socket) => {
     console.log("❌ Client disconnected:", socket.id);
   });
 });
+///////////////////////////////////////////////
+(async () => {
+  try {
+    // 🕛 Schedule daily staking release at 12:00 AM
+    await stakingQueue.add(
+      "daily-staking-job",
+      {},
+      { repeat: { cron: "0 0 * * *" } } 
+    );
+    console.log("✅ Scheduled daily staking job at 12:00 AM");
+  } catch (err) {
+    console.error("❌ Failed to schedule staking job:", err);
+  }
+})();
+///////////////////////////////////////////////
 
 // STEP 4: HTTP + WebSocket dono ke liye listen
 export { io };

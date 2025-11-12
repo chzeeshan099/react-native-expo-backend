@@ -8,6 +8,14 @@ import { formatTime } from "../../utils/formateTime.js";
 import moment from "moment-timezone";
 import Messages from "../../config/messages.js";
 import { verifyPayment } from "../../utils/verifyPayment.js";
+import Wallet from "../wallet/model.js";
+import Counter from "../model/counter.js";
+import BinaryUser from "../binary/model.js";
+import mongoose from "mongoose";
+import binaryQueue from "../../queues/binaryQueue.js";
+import stakingQueue from "../../queues/stakingQueue.js"; 
+
+
 const MINING_COOLDOWN_MINUTES = 1;
 export const miningTimerController = async (req, res) => {
   try {
@@ -229,85 +237,212 @@ export const getAllStackingPlansWithTeamData = async (req, res) => {
   }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////
-export const buyMiningPlan = async (req, res) => {
+// ⬇️ Utility function for global incremental positions
+async function getNextPositionAtomic() {
+  const doc = await Counter.findOneAndUpdate(
+    { name: "binaryPosition" },
+    { $inc: { seq: 1 } },
+    { new: true, upsert: true }
+  );
+  return doc.seq;
+}
+
+export const buyStackingPlan = async (req, res) => {
   try {
-    console.log(req.body, "buyMiningPlan_req_body");
+    const { userId, planId } = req.body;
+    console.log(req.body, "buyStackingPlan_req_body");
 
-    const { userId, planId, feeTxHash, walletAddress } = req.body;
+    if (!userId || !planId)
+      return res
+        .status(400)
+        .json({ success: false, message: "userId and planId required" });
 
-    // ✅ Required fields check
-    if (!userId || !planId) {
-      return res.status(400).json({ success: false, message: "userId and planId required" });
-    }
-
-    // ✅ verify blockchain transaction
-    // const verifyResult = await verifyPayment(feeTxHash, walletAddress);
-    // if (!verifyResult.success) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: verifyResult.message,
-    //   });
-    // }
-
-    // ✅ Check user
     const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ success: false, message: "User not found" });
-
-    // ✅ Fetch plan by ID
     const plan = await StackingPlan.findById(planId);
-    if (!plan) return res.status(400).json({ success: false, message: "Invalid planId" });
+    if (!user || !plan)
+      return res
+        .status(404)
+        .json({ success: false, message: "User or Plan not found" });
 
-    // ✅ Check if already purchased
-    const existing = await UserStackingPlan.findOne({
+    // Create stacking plan record
+    const userPlan = await UserStackingPlan.create({
       userId: user._id,
-      planId: plan._id,
-      isPurchased: true,
-    });
-
-    if (existing) {
-      return res.status(400).json({ success: false, message: "Plan already purchased" });
-    }
-
-    // ✅ Create purchase record
-    const purchaseObj = {
-      userId: user._id,
-      planId: plan._id,
       level: plan.level,
       investment: plan.investment,
       totalEarning: plan.totalEarning,
       earned: 0,
-      lossAmount: plan.lossAmount,
+      lossAmount: plan.lossAmount || 0,
       isPurchased: true,
+      completed: false,
       purchasedAt: new Date(),
-    };
+      status: "active",
+    });
 
-    const userPlan = await UserStackingPlan.create(purchaseObj);
-
-    // ✅ Create transaction record
-    const tx = await Transaction.create({
+    // Create transaction record
+    await Transaction.create({
       userId: user._id,
-      fromUserId: user._id,
       type: "plan_buy",
-      planId: plan._id,
-      level: plan.level,
       amount: plan.investment,
-      txHash: feeTxHash || null,
+      level: plan.level,
+      txHash: null,
       createdAt: new Date(),
     });
 
-    return res.json({
+    // Split investment: 50% staking, 50% binary
+    const stakingPart = plan.investment * 0.5;
+    const binaryPart = plan.investment * 0.5;
+
+    // Update or create wallet
+    let wallet = await Wallet.findOne({ user: user._id });
+    if (!wallet) wallet = await Wallet.create({ user: user._id });
+    wallet.stakingAmount = (wallet.stakingAmount || 0) + stakingPart;
+    await wallet.save();
+
+    // Node creation logic (global binary tree)
+    const unit = 5; // $5 per node
+    const nodeCount = Math.floor(binaryPart / unit);
+
+    const createdNodes = [];
+
+    for (let i = 0; i < nodeCount; i++) {
+      const pos = await getNextPositionAtomic();
+
+      // 🔹 Global parent position calculation (perfect binary tree)
+      const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
+
+      const node = await BinaryUser.create({
+        userId: user._id,
+        planId: userPlan._id,
+        planLevel: plan.level,
+        packageAmount: unit,
+        position: pos,
+        parentPosition: parentPos,
+        hasPaid: true,
+      });
+
+      createdNodes.push(node);
+
+      // enqueue binary worker job
+      await binaryQueue.add("binary-join", {
+        nodeId: node._id.toString(),
+        position: pos,
+        userId: user._id.toString(),
+        amount: unit,
+        planLevel: plan.level,
+      });
+    }
+
+    return res.status(200).json({
       success: true,
       message: "Plan purchased successfully",
-      purchase: userPlan,
-      transaction: tx,
+      userPlan,
+      totalNodes: nodeCount,
+      createdNodes,
     });
-
   } catch (err) {
-    console.error("buyMiningPlan error:", err);
-    return res.status(500).json({
-      success: false,
-      message: err.message || "Internal server error",
-    });
+    console.error("buyStackingPlan error:", err);
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// export const buyMiningPlan = async (req, res) => {
+//   try {
+//     console.log(req.body, "buyMiningPlan_req_body");
+
+//     const { userId, planId, feeTxHash, walletAddress } = req.body;
+
+//     // ✅ Required fields check
+//     if (!userId || !planId) {
+//       return res.status(400).json({ success: false, message: "userId and planId required" });
+//     }
+
+//     // ✅ verify blockchain transaction
+//     // const verifyResult = await verifyPayment(feeTxHash, walletAddress);
+//     // if (!verifyResult.success) {
+//     //   return res.status(400).json({
+//     //     success: false,
+//     //     message: verifyResult.message,
+//     //   });
+//     // }
+
+//     // ✅ Check user
+//     const user = await User.findById(userId);
+//     if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+//     // ✅ Fetch plan by ID
+//     const plan = await StackingPlan.findById(planId);
+//     if (!plan) return res.status(400).json({ success: false, message: "Invalid planId" });
+
+//     // ✅ Check if already purchased
+//     const existing = await UserStackingPlan.findOne({
+//       userId: user._id,
+//       planId: plan._id,
+//       isPurchased: true,
+//     });
+
+//     if (existing) {
+//       return res.status(400).json({ success: false, message: "Plan already purchased" });
+//     }
+
+//     // ✅ Create purchase record
+//     const purchaseObj = {
+//       userId: user._id,
+//       planId: plan._id,
+//       level: plan.level,
+//       investment: plan.investment,
+//       totalEarning: plan.totalEarning,
+//       earned: 0,
+//       lossAmount: plan.lossAmount,
+//       isPurchased: true,
+//       purchasedAt: new Date(),
+//     };
+
+//     const userPlan = await UserStackingPlan.create(purchaseObj);
+
+//     // ✅ Create transaction record
+//     const tx = await Transaction.create({
+//       userId: user._id,
+//       fromUserId: user._id,
+//       type: "plan_buy",
+//       planId: plan._id,
+//       level: plan.level,
+//       amount: plan.investment,
+//       txHash: feeTxHash || null,
+//       createdAt: new Date(),
+//     });
+
+//     return res.json({
+//       success: true,
+//       message: "Plan purchased successfully",
+//       purchase: userPlan,
+//       transaction: tx,
+//     });
+
+//   } catch (err) {
+//     console.error("buyMiningPlan error:", err);
+//     return res.status(500).json({
+//       success: false,
+//       message: err.message || "Internal server error",
+//     });
+//   }
+// };
 
