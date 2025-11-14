@@ -328,7 +328,7 @@ export const buyStackingPlan = async (req, res) => {
         position: pos,
         userId: user._id.toString(),
         amount: unit,
-        planLevel: plan.level,
+        level: plan.level,
       });
     }
 

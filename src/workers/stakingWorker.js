@@ -5,7 +5,9 @@ import redis from "../queues/redis.js";
 import UserStackingPlan from "../modules/stacking/userStackingPlan.js";
 import Wallet from "../modules/wallet/model.js";
 import { creditToWallet } from "../utils/walletHelper.js";
+import connectDB from "../config/db.js";
 
+await connectDB();
 // Queue scheduler ensure repeat jobs run
 // new QueueScheduler("stakingQueue", { connection: redis });
 

@@ -10,17 +10,36 @@ import mongoose from "mongoose";
  *
  * Urdu: har $5 ka ek node, position unique ho ga.
  */
-const binaryUserSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  planId: { type: mongoose.Schema.Types.ObjectId, ref: "UserStackingPlan", default: null },
-  planLevel: { type: Number, default: 1 }, // which level's node (10$,20$..)
-  packageAmount: { type: Number, default: 5 }, // usually 5
-  binaryIncome: { type: Number, default: 0 },
-  hasPaid: { type: Boolean, default: true },
-  position: { type: Number, unique: true, required: true },
-  parentPosition: { type: Number, default: null },
-  createdAt: { type: Date, default: Date.now }
-}, { timestamps: true });
+const binaryUserSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    planId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "UserStackingPlan",
+      default: null,
+    },
+    planLevel: { type: Number, default: 1 }, // which level's node (10$,20$..)
+    packageAmount: { type: Number, default: 5 }, // usually 5
+    binaryIncome: { type: Number, default: 0 },
+    hasPaid: { type: Boolean, default: true },
+    position: { type: Number, unique: true, required: true },
+    currentPlanLevel: { type: Number, default: 1 },
+    activeDownlines: {
+      type: Map,
+      of: Number, // key = levelNumber, value = number of users at that level
+      default: {},
+    },
+    upgradeProgress: { type: Number, default: 0 }, // counts how many child nodes have activated
+    parentPosition: { type: Number, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
 
-const BinaryUser = mongoose.models.BinaryUser || mongoose.model("BinaryUser", binaryUserSchema);
+const BinaryUser =
+  mongoose.models.BinaryUser || mongoose.model("BinaryUser", binaryUserSchema);
 export default BinaryUser;

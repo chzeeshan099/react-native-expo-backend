@@ -6,15 +6,15 @@ import Transaction from "../modules/transaction/model.js";
  * Credit user's wallet and push transaction
  * Urdu: wallet me paise add kare aur Transaction table me record dale
  */
-export async function creditToWallet(userId, amount, type = "binary_profit", meta = {}) {
+export async function creditToWallet(userId, amount, type, meta = {}) {
   if (!amount || amount <= 0) return null;
 
   // upsert wallet (your Wallet schema uses 'user' field)
   const wallet = await Wallet.findOneAndUpdate(
     { user: userId },
     {
-      $inc: { balance: amount, totalDeposit: 0 }, // adjust fields if needed
-      $push: { transactions: { type, amount, date: new Date(), meta } },
+      $inc: { balance: amount },
+      $push: { transactions: { type, amount, meta ,date: new Date(),  } },
       $setOnInsert: { user: userId }
     },
     { upsert: true, new: true }
