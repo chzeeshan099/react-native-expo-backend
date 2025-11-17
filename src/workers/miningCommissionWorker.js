@@ -19,7 +19,7 @@ const miningCommissionWorker = new Worker(
   },
   {
     connection: redis,
-    concurrency: 10,
+    concurrency: 1,
   }
 );
 

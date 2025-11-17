@@ -26,17 +26,37 @@ const binaryUserSchema = new mongoose.Schema(
     packageAmount: { type: Number, default: 5 }, // usually 5
     binaryIncome: { type: Number, default: 0 },
     hasPaid: { type: Boolean, default: true },
-    position: { type: Number, unique: true, required: true },
+    position: { type: Number, unique: true, required: true, },
     currentPlanLevel: { type: Number, default: 1 },
+    currentLevel: { type: Number, default: 1}, // current active binary level for this node
+      // Track which downlines helped upgrade each level
+  levelTrack: {
+    type: Map,
+    of: {
+      upgradedMembers: { type: [mongoose.Schema.Types.ObjectId], default: [] }
+    },
+    default: {}
+  },
     activeDownlines: {
       type: Map,
       of: Number, // key = levelNumber, value = number of users at that level
       default: {},
     },
+     // Map to count how many direct children of this node have reached a specific level.
+  // Example: levelCounts.get("2") === 1 means one child reached level 2.
+  levelCounts: {
+    type: Map,
+    of: Number,
+    default: {}, // mongoose Map stored as object internally
+  },
+  
+    // optional: track if node completed all 10 levels
+    completed: { type: Boolean, default: false },
     upgradeProgress: { type: Number, default: 0 }, // counts how many child nodes have activated
     parentPosition: { type: Number, default: null },
     createdAt: { type: Date, default: Date.now },
   },
+  
   { timestamps: true }
 );
 

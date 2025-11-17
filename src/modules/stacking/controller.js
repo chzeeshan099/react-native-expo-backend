@@ -14,6 +14,7 @@ import BinaryUser from "../binary/model.js";
 import mongoose from "mongoose";
 import binaryQueue from "../../queues/binaryQueue.js";
 import stakingQueue from "../../queues/stakingQueue.js"; 
+import BinaryMeta from "../model/binaryMeta.js";
 
 
 const MINING_COOLDOWN_MINUTES = 1;
@@ -246,23 +247,37 @@ async function getNextPositionAtomic() {
   );
   return doc.seq;
 }
+/** LEVEL_AMOUNT mapping (binary unit values by level) */
+const LEVEL_AMOUNT = {
+  1: 5,
+  2: 10,
+  3: 20,
+  4: 40,
+  5: 80,
+  6: 160,
+  7: 320,
+  8: 640,
+  9: 1280,
+  10: 2560
+};
 
+/**
+ * BUY STACKING PLAN
+ * - Creates UserStackingPlan
+ * - Splits 50% staking / 50% binary
+ * - Creates binary nodes (1 node per $5)
+ * - Enqueues binary job for each node (job triggers auto-upgrade/income chain)
+ *
+ * Payload: { userId, planId }
+ */
 export const buyStackingPlan = async (req, res) => {
   try {
     const { userId, planId } = req.body;
-    console.log(req.body, "buyStackingPlan_req_body");
-
-    if (!userId || !planId)
-      return res
-        .status(400)
-        .json({ success: false, message: "userId and planId required" });
+    if (!userId || !planId) return res.status(400).json({ success: false, message: "userId and planId required" });
 
     const user = await User.findById(userId);
     const plan = await StackingPlan.findById(planId);
-    if (!user || !plan)
-      return res
-        .status(404)
-        .json({ success: false, message: "User or Plan not found" });
+    if (!user || !plan) return res.status(404).json({ success: false, message: "User or Plan not found" });
 
     // Create stacking plan record
     const userPlan = await UserStackingPlan.create({
@@ -275,41 +290,38 @@ export const buyStackingPlan = async (req, res) => {
       isPurchased: true,
       completed: false,
       purchasedAt: new Date(),
-      status: "active",
+      status: "active"
     });
 
-    // Create transaction record
+    // Transaction record
     await Transaction.create({
       userId: user._id,
+      fromUserId: user._id,
       type: "plan_buy",
       amount: plan.investment,
       level: plan.level,
       txHash: null,
-      createdAt: new Date(),
+      createdAt: new Date()
     });
 
-    // Split investment: 50% staking, 50% binary
+    // Split 50/50
     const stakingPart = plan.investment * 0.5;
     const binaryPart = plan.investment * 0.5;
 
-    // Update or create wallet
     let wallet = await Wallet.findOne({ user: user._id });
     if (!wallet) wallet = await Wallet.create({ user: user._id });
     wallet.stakingAmount = (wallet.stakingAmount || 0) + stakingPart;
     await wallet.save();
 
-    // Node creation logic (global binary tree)
-    const unit = 5; // $5 per node
+    // Binary node creation: each $5 => 1 node
+    const unit = 5;
     const nodeCount = Math.floor(binaryPart / unit);
-
     const createdNodes = [];
 
     for (let i = 0; i < nodeCount; i++) {
       const pos = await getNextPositionAtomic();
-
-      // 🔹 Global parent position calculation (perfect binary tree)
       const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
-
+      console.log(plan,'palnanananan')
       const node = await BinaryUser.create({
         userId: user._id,
         planId: userPlan._id,
@@ -318,26 +330,34 @@ export const buyStackingPlan = async (req, res) => {
         position: pos,
         parentPosition: parentPos,
         hasPaid: true,
+        currentLevel: 1,   // new node starts at level 1
+        levelCounts: {}, // init map
+      });
+        // create meta entry to avoid BinaryMeta validation problems (also for audit)
+      await BinaryMeta.create({
+        nodeId: node._id,
+        userId: user._id,
+        event: "node_created",
+        detail: { position: pos, planLevel: plan.level }
       });
 
       createdNodes.push(node);
 
-      // enqueue binary worker job
+      // enqueue job: node reached level 1 (so ancestors can recalc subtree)
       await binaryQueue.add("binary-join", {
         nodeId: node._id.toString(),
         position: pos,
         userId: user._id.toString(),
-        amount: unit,
-        level: plan.level,
-      });
+        // reachedLevel: 1
+      }, { removeOnComplete: true });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Plan purchased successfully",
+      message: "Plan purchased and binary nodes created",
       userPlan,
       totalNodes: nodeCount,
-      createdNodes,
+      createdNodesCount: createdNodes.length
     });
   } catch (err) {
     console.error("buyStackingPlan error:", err);

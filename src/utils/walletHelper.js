@@ -1,34 +1,69 @@
-// utils/walletHelper.js
+// src/utils/walletHelper.js
 import Wallet from "../modules/wallet/model.js";
 import Transaction from "../modules/transaction/model.js";
+import UserStackingPlan from "../modules/stacking/userStackingPlan.js";
+import mongoose from "mongoose";
 
 /**
- * Credit user's wallet and push transaction
- * Urdu: wallet me paise add kare aur Transaction table me record dale
+ * creditToWalletAndPlan:
+ * - Credits amount to wallet.balance + binaryIncome
+ * - Finds earliest active stacking plan (isPurchased && !completed) for this user
+ *   and applies as much of the amount as needed to mark that plan's earned.
+ *
+ * meta: { fromPosition, level, fromUserId, txHash }
  */
-export async function creditToWallet(userId, amount, type, meta = {}) {
+export async function creditToWalletAndPlan(userId, amount, type = "binary_income", meta = {}) {
   if (!amount || amount <= 0) return null;
 
-  // upsert wallet (your Wallet schema uses 'user' field)
+  const userObjectId = (() => {
+    try {
+      return new mongoose.Types.ObjectId(userId);
+    } catch {
+      // If it's already an ObjectId or invalid, fall back to original
+      return userId;
+    }
+  })();
+
+  // credit wallet atomically
   const wallet = await Wallet.findOneAndUpdate(
-    { user: userId },
+    { user: userObjectId },
     {
-      $inc: { balance: amount },
-      $push: { transactions: { type, amount, meta ,date: new Date(),  } },
-      $setOnInsert: { user: userId }
+      $inc: { balance: amount, binaryIncome: amount },
+      $push: { transactions: { type, amount, date: new Date(), meta } }
     },
     { upsert: true, new: true }
   );
 
-  // Create Transaction record (for history & auditing)
+  // consume against earliest stacking plan
+  const plan = await UserStackingPlan.findOne({
+    userId: userObjectId,
+    completed: false,
+    isPurchased: true
+  }).sort({ purchasedAt: 1 });
+
+  if (plan) {
+    const remaining = Math.max(0, (plan.totalEarning || 0) - (plan.earned || 0));
+    const creditAmount = Math.min(amount, remaining);
+    if (creditAmount > 0) {
+      plan.earned = (plan.earned || 0) + creditAmount;
+      if (plan.earned >= plan.totalEarning) {
+        plan.completed = true;
+        plan.isPurchased = false;
+      }
+      await plan.save();
+    }
+  }
+
   await Transaction.create({
-    userId,
-    fromUserId: meta.fromUserId || null,
-    type: type === "staking" ? "mining_commession" : "plan_buy", // map types as needed
+    userId: userObjectId,
+    fromUserId: meta.fromUserId ? (() => {
+      try { return new mongoose.Types.ObjectId(meta.fromUserId); } catch { return meta.fromUserId; }
+    })() : null,
+    type,
     level: meta.level || null,
     amount,
     txHash: meta.txHash || null,
-    createdAt: new Date(),
+    createdAt: new Date()
   });
 
   return wallet;
