@@ -247,6 +247,7 @@ async function getNextPositionAtomic() {
   );
   return doc.seq;
 }
+
 /** LEVEL_AMOUNT mapping (binary unit values by level) */
 const LEVEL_AMOUNT = {
   1: 5,
@@ -321,7 +322,7 @@ export const buyStackingPlan = async (req, res) => {
     for (let i = 0; i < nodeCount; i++) {
       const pos = await getNextPositionAtomic();
       const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
-      console.log(plan,'palnanananan')
+
       const node = await BinaryUser.create({
         userId: user._id,
         planId: userPlan._id,
@@ -330,10 +331,11 @@ export const buyStackingPlan = async (req, res) => {
         position: pos,
         parentPosition: parentPos,
         hasPaid: true,
-        currentLevel: 1,   // new node starts at level 1
+        currentLevel: 1,   // new node starts at level 1 (important)
         levelCounts: {}, // init map
       });
-        // create meta entry to avoid BinaryMeta validation problems (also for audit)
+
+      // create meta entry for audit
       await BinaryMeta.create({
         nodeId: node._id,
         userId: user._id,
@@ -347,9 +349,8 @@ export const buyStackingPlan = async (req, res) => {
       await binaryQueue.add("binary-join", {
         nodeId: node._id.toString(),
         position: pos,
-        userId: user._id.toString(),
-        // reachedLevel: 1
-      }, { removeOnComplete: true });
+        userId: user._id.toString()
+      }, { removeOnComplete: true, attempts: 3, backoff: { type: "exponential", delay: 5000 } });
     }
 
     return res.status(200).json({

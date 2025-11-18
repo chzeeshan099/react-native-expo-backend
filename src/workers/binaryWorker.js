@@ -10,204 +10,124 @@ import BinaryMeta from "../modules/model/binaryMeta.js";
 import mongoose from "mongoose";
 
 dotenv.config();
+await connectDB();
+console.log("✅ Binary Worker connected to DB & Redis");
 
-console.log("🔍 Starting Binary Worker...");
-console.log("🔍 Checking env...");
-console.log("MONGO_URI:", !!process.env.MONGO_URI);
-console.log("REDIS_URL:", !!process.env.REDIS_URL);
+// Level config
+const LEVEL_AMOUNT = { 1:5,2:10,3:20,4:40,5:80,6:160,7:320,8:640,9:1280,10:2560 };
+const REQUIRED_MEMBERS = { 1:0,2:2,3:4,4:8,5:16,6:32,7:64,8:128,9:256,10:512 };
 
-try {
-  await connectDB();
-  console.log("✅ Database connected in worker");
-} catch (error) {
-  console.error("❌ Failed to connect database in worker:", error.message);
-  process.exit(1);
+// Convert to ObjectId safely
+function toObjectId(id) {
+  if (!id) return null;
+  return mongoose.Types.ObjectId.isValid(id) ? new mongoose.Types.ObjectId(id) : id;
 }
 
 /**
- * Level configuration
+ * Efficient subtree counter:
+ * - We want to count nodes in the descendant subtree of `rootPos`
+ *   whose currentLevel >= minLevel (this is intentional per rule).
+ * - Uses batching to reduce DB roundtrips.
+ * - Only expands children for positions that exist in DB (to avoid exploring empty branches).
  */
-const LEVEL_AMOUNT = {
-  1: 5,
-  2: 10,
-  3: 20,
-  4: 40,
-  5: 80,
-  6: 160,
-  7: 320,
-  8: 640,
-  9: 1280,
-  10: 2560
-};
+async function countSubtreeNodesAtLevel(rootPos, minLevel, maxNodes = 20000, batchSize = 200) {
+  if (!rootPos) return 0;
+  const q = [rootPos * 2, rootPos * 2 + 1];
+  let count = 0, seen = 0;
 
-const REQUIRED_MEMBERS = {
-  1: 0,   // base
-  2: 2,
-  3: 10,
-  4: 18,
-  5: 46,
-  6: 114,
-  7: 242,
-  8: 482,
-  9: 986,
-  10: 2010
-};
+  while (q.length) {
+    const batch = q.splice(0, batchSize);
+    seen += batch.length;
+    if (seen > maxNodes) break;
 
-/**
- * countSubtreeNodes(rootPos)
- * BFS over descendant positions and count the number of existing nodes.
- * This counts nodes regardless of their currentLevel (per your requirement).
- * We do not include the rootPos itself (we count only descendants).
- */
-async function countSubtreeNodes(rootPos, maxNodes = 20000) {
-  const queue = [rootPos * 2, rootPos * 2 + 1];
-  let count = 0;
-  let seen = 0;
+    const nodes = await BinaryUser.find({ position: { $in: batch } }).select("position currentLevel").lean();
+    if (!nodes || nodes.length === 0) continue;
 
-  while (queue.length) {
-    const pos = queue.shift();
-    seen++;
-    if (seen > maxNodes) {
-      console.warn("⚠ Subtree traversal hit maxNodes, stopping to avoid runaway");
-      break;
+    // count nodes meeting minLevel
+    for (const n of nodes) {
+      const lvl = (n.currentLevel || 1);
+      if (lvl >= minLevel) count++;
     }
 
-    const node = await BinaryUser.findOne({ position: pos }).select("position");
-    if (!node) continue;
-
-    // Count this descendant node
-    count++;
-
-    // enqueue its children positions
-    queue.push(pos * 2, pos * 2 + 1);
+    // expand only positions that exist in DB (avoid exploring void areas)
+    const foundPositions = new Set(nodes.map(n => n.position));
+    for (const pos of Array.from(foundPositions)) {
+      q.push(pos * 2, pos * 2 + 1);
+    }
   }
 
   return count;
 }
 
 /**
- * processAncestor(ancestorPos)
- * - Checks ancestor's currentLevel
- * - If ancestor has enough subtree members to trigger upgrade (REQUIRED_MEMBERS[nextLevel]),
- *   it upgrades ancestor.currentLevel -> nextLevel and credits leftover to the ancestor's wallet.
- * - Then recursively checks the parent.
+ * processAncestor:
+ * - Checks ancestor currentLevel = k
+ * - Counts subtree nodes with currentLevel >= k
+ * - If count >= REQUIRED_MEMBERS[k+1] => attempts atomic upgrade to k+1
+ *
+ * NOTE: This function DOES NOT recursively call parent — worker will climb parent chain.
  */
 async function processAncestor(ancestorPos) {
   try {
     const ancestor = await BinaryUser.findOne({ position: ancestorPos });
-    if (!ancestor) {
-      // nothing to do
-      return;
-    }
+    if (!ancestor) return;
 
     const currentLevel = ancestor.currentLevel || 1;
     const nextLevel = currentLevel + 1;
+    if (nextLevel > 10) return;
 
-    if (nextLevel > 10) {
-      // already max
+    const requiredNodes = REQUIRED_MEMBERS[nextLevel];
+    // IMPORTANT: count nodes that have at least currentLevel (not nextLevel)
+    const count = await countSubtreeNodesAtLevel(ancestorPos, currentLevel);
+
+    console.log(`Ancestor pos=${ancestorPos} Current=${currentLevel} Next=${nextLevel} Required=${requiredNodes} Got=${count}`);
+
+    if (count < requiredNodes) return; // Not enough nodes, no upgrade
+
+    // Atomic upgrade: only set level to nextLevel if currentLevel still equals what we read
+    const updated = await BinaryUser.findOneAndUpdate(
+      { _id: ancestor._id, currentLevel: currentLevel }, // conditional
+      { $set: { currentLevel: nextLevel } },
+      { new: true }
+    );
+
+    if (!updated) {
+      // some other process likely upgraded concurrently; skip
+      console.log(`Ancestor pos=${ancestorPos} upgrade skipped (concurrent update)`);
       return;
     }
 
-    const requiredNodes = REQUIRED_MEMBERS[nextLevel] || 0;
-    const upgradeCost = LEVEL_AMOUNT[nextLevel] || 0;
-
-    // count actual descendant nodes (not including the ancestor itself)
-    const gotNodes = await countSubtreeNodes(ancestorPos);
-
-    console.log(`Checking ancestor pos=${ancestorPos}`);
-    console.log(`CurrentLevel=${currentLevel}, NextLevel=${nextLevel}`);
-    console.log(`Required nodes=${requiredNodes}, Got nodes=${gotNodes}`);
-
-    if (requiredNodes <= 0) {
-      // nothing to do for strange config
-      return;
-    }
-
-    if (gotNodes < requiredNodes) {
-      // Not enough descendant nodes present yet
-      console.log(`Not enough nodes for pos=${ancestorPos}. Need ${requiredNodes}, have ${gotNodes}`);
-      return;
-    }
-
-    // Enough descendant nodes exist -> compute available amount to consume for upgrade.
-    // Per your flow: each descendant node contributes the ancestor's current level amount.
-    // We'll treat available = requiredNodes * LEVEL_AMOUNT[currentLevel]
-    const contributionPerNode = LEVEL_AMOUNT[currentLevel] || 0;
-    const available = requiredNodes * contributionPerNode;
-
-    console.log(`Available (using requiredNodes * levelAmount[currentLevel]) = ${available}`);
-    console.log(`Upgrade cost for nextLevel = ${upgradeCost}`);
-
-    // If available < upgradeCost, we can't upgrade (shouldn't normally happen if LEVEL_AMOUNT increases correctly)
-    if (available < upgradeCost) {
-      // credit available to wallet (partial income) and wait for more nodes to reach requiredNodes in future
-      console.log(`Available < upgradeCost for pos=${ancestorPos}. Crediting available to wallet.`);
-      await creditToWalletAndPlan(ancestor.userId, available, "binary_income", { fromPosition: ancestorPos, level: currentLevel });
-      return;
-    }
-
-    // Perform upgrade: set currentLevel = nextLevel
-    ancestor.currentLevel = nextLevel;
-    // optionally track upgrade progress/completed
-    if (nextLevel >= 10) ancestor.completed = true;
-    await ancestor.save();
-
-    // record meta
+    // Create meta audit
     await BinaryMeta.create({
-      nodeId: ancestor._id,
-      userId: ancestor.userId,
+      nodeId: toObjectId(ancestor._id),
+      userId: toObjectId(ancestor.userId),
       event: "auto_upgrade",
-      detail: {
-        fromLevel: currentLevel,
-        toLevel: nextLevel,
-        consumed: upgradeCost,
-        subtreeCount: gotNodes
-      }
+      detail: { fromLevel: currentLevel, toLevel: nextLevel, subtreeCount: count, position: ancestorPos }
     });
 
-    // leftover = available - upgradeCost (send to wallet)
-    const leftover = Math.max(0, available - upgradeCost);
+    // Optional leftover credit:
+    // leftover = (requiredNodes * amount-per-node-at-currentLevel) - amount-of-nextLevel
+    // Be careful: LEVEL_AMOUNT[currentLevel] is the amount for that level per node
+    const leftover = (requiredNodes * LEVEL_AMOUNT[currentLevel]) - LEVEL_AMOUNT[nextLevel];
     if (leftover > 0) {
-      await creditToWalletAndPlan(ancestor.userId, leftover, "binary_income", { fromPosition: ancestorPos, level: nextLevel });
-      console.log(`Credited leftover $${leftover} to user ${ancestor.userId} after upgrade at pos ${ancestorPos}`);
+      await creditToWalletAndPlan(toObjectId(ancestor.userId), leftover, "binary_income", { fromPosition: ancestorPos, level: nextLevel });
     }
 
-    // After upgrading this ancestor, check its parent recursively
-    const parentPos = ancestorPos > 1 ? Math.floor(ancestorPos / 2) : null;
-    if (parentPos && parentPos >= 1) {
-      await processAncestor(parentPos);
-    }
-
+    console.log(`Ancestor pos=${ancestorPos} upgraded ${currentLevel} -> ${nextLevel}`);
   } catch (err) {
-    console.error("Ancestor error", err);
+    console.error("processAncestor error:", err);
   }
 }
 
-/**
- * Main worker: listens to "binaryQueue" jobs.
- * job.data: { nodeId, position, userId, reachedLevel }
- */
+// Main worker (queue name must match where you add jobs)
 const worker = new Worker("binaryQueue", async (job) => {
-  const { nodeId, position, userId } = job.data;
-  console.log("\n==============================================");
-  console.log("🟦 NEW JOB RECEIVED");
-  console.log("NodeId:", nodeId);
-  console.log("Position:", position);
-  console.log("User:", userId);
-  console.log("Job id:", job.id);
-  console.log("==============================================\n");
-
-  // Start from parent and walk up to root (safely limited hops)
-  let parentPos = Math.floor(position / 2);
-  let hop = 0;
-  const MAX_HOPS = 30;
+  const { nodeId, position, userId, reachedLevel } = job.data;
+  console.log(`\n🔹 New Node: pos=${position}, user=${userId}`);
+  let parentPos = Math.floor(position / 2), hop = 0;
+  const MAX_HOPS = 40; // make it larger if deep climbs needed
 
   while (parentPos >= 1 && hop < MAX_HOPS) {
-    try {
-      await processAncestor(parentPos);
-    } catch (err) {
-      console.error("Error processing ancestor loop:", err);
-    }
+    await processAncestor(parentPos);
     parentPos = Math.floor(parentPos / 2);
     hop++;
   }
@@ -216,11 +136,7 @@ const worker = new Worker("binaryQueue", async (job) => {
   return { ok: true };
 }, { connection: redis, concurrency: 1 });
 
-worker.on("completed", (job) => {
-  console.log("✔ JOB COMPLETED:", job.id);
-});
-worker.on("failed", (job, err) => {
-  console.error("❌ JOB FAILED:", err?.message || err);
-});
+worker.on("completed", job => console.log("✔ JOB COMPLETED:", job.id));
+worker.on("failed", (job, err) => console.error("❌ JOB FAILED:", err?.message || err));
 
-console.log("🚀 Worker Started Successfully");
+export default worker;

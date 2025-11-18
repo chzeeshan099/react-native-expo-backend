@@ -3,7 +3,6 @@ import mongoose from "mongoose";
 
 /**
  * BinaryMeta - optional per-node metadata and audit.
- * We create this to store node-level events if needed.
  */
 const schema = new mongoose.Schema({
   nodeId: { type: mongoose.Schema.Types.ObjectId, ref: "BinaryUser", required: true },

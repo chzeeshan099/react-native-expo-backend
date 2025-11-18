@@ -5,40 +5,41 @@ import UserStackingPlan from "../modules/stacking/userStackingPlan.js";
 import mongoose from "mongoose";
 
 /**
+ * Safely convert userId to ObjectId if needed
+ */
+function toObjectId(id) {
+  if (!id) return null;
+  return mongoose.Types.ObjectId.isValid(id) ? new mongoose.Types.ObjectId(id) : id;
+}
+
+/**
  * creditToWalletAndPlan:
  * - Credits amount to wallet.balance + binaryIncome
- * - Finds earliest active stacking plan (isPurchased && !completed) for this user
- *   and applies as much of the amount as needed to mark that plan's earned.
+ * - Applies to earliest active stacking plan (isPurchased && !completed)
  *
  * meta: { fromPosition, level, fromUserId, txHash }
  */
 export async function creditToWalletAndPlan(userId, amount, type = "binary_income", meta = {}) {
   if (!amount || amount <= 0) return null;
 
-  const userObjectId = (() => {
-    try {
-      return new mongoose.Types.ObjectId(userId);
-    } catch {
-      // If it's already an ObjectId or invalid, fall back to original
-      return userId;
-    }
-  })();
+  const uid = toObjectId(userId);
+  const fromUid = meta.fromUserId ? toObjectId(meta.fromUserId) : null;
 
-  // credit wallet atomically
+  // Credit wallet atomically (create if missing)
   const wallet = await Wallet.findOneAndUpdate(
-    { user: userObjectId },
+    { user: uid },
     {
       $inc: { balance: amount, binaryIncome: amount },
-      $push: { transactions: { type, amount, date: new Date(), meta } }
+      $push: { transactions: { type, amount, date: new Date(), meta } },
     },
     { upsert: true, new: true }
   );
 
-  // consume against earliest stacking plan
+  // Consume against earliest stacking plan
   const plan = await UserStackingPlan.findOne({
-    userId: userObjectId,
+    userId: uid,
     completed: false,
-    isPurchased: true
+    isPurchased: true,
   }).sort({ purchasedAt: 1 });
 
   if (plan) {
@@ -54,16 +55,15 @@ export async function creditToWalletAndPlan(userId, amount, type = "binary_incom
     }
   }
 
+  // Create transaction safely
   await Transaction.create({
-    userId: userObjectId,
-    fromUserId: meta.fromUserId ? (() => {
-      try { return new mongoose.Types.ObjectId(meta.fromUserId); } catch { return meta.fromUserId; }
-    })() : null,
+    userId: uid,
+    fromUserId: fromUid,
     type,
     level: meta.level || null,
     amount,
     txHash: meta.txHash || null,
-    createdAt: new Date()
+    createdAt: new Date(),
   });
 
   return wallet;

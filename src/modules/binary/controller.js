@@ -8,15 +8,14 @@ import BinaryUser from "./model.js";
 async function buildTree(binaryUser, depth = 10) {
   if (!binaryUser || depth === 0) return null;
 
-  // Find all children using parentPosition match (global)
-  const children = await BinaryUser.find({ parentPosition: binaryUser.position }).sort({ position: 1 });
+  // Find children by parentPosition
+  const children = await BinaryUser.find({ parentPosition: binaryUser.position }).sort({ position: 1 }).lean();
 
-  // Recursively build subtree
   const childTrees = await Promise.all(children.map(child => buildTree(child, depth - 1)));
 
   return {
     nodeId: binaryUser._id.toString(),
-    userId: binaryUser.userId.toString(),
+    userId: binaryUser.userId?.toString(),
     position: binaryUser.position,
     children: childTrees.filter(Boolean),
   };
@@ -31,12 +30,10 @@ export const getBinaryTree = async (req, res) => {
     if (!userId)
       return res.status(400).json({ success: false, error: "userId is required" });
 
-    // ✅ find user's first node (lowest position)
     const firstNode = await BinaryUser.findOne({ userId }).sort({ position: 1 });
     if (!firstNode)
       return res.status(404).json({ success: false, error: "No binary nodes found for this user" });
 
-    // ✅ build full tree from this node (no userId filter below)
     const tree = await buildTree(firstNode, 10);
 
     return res.status(200).json({ success: true, tree });
