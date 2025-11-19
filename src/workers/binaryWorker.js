@@ -14,13 +14,37 @@ await connectDB();
 console.log("✅ Binary Worker connected to DB & Redis");
 
 // Level config
-const LEVEL_AMOUNT = { 1:5,2:10,3:20,4:40,5:80,6:160,7:320,8:640,9:1280,10:2560 };
-const REQUIRED_MEMBERS = { 1:0,2:2,3:4,4:8,5:16,6:32,7:64,8:128,9:256,10:512 };
+const LEVEL_AMOUNT = {
+  1: 5,
+  2: 10,
+  3: 20,
+  4: 40,
+  5: 80,
+  6: 160,
+  7: 320,
+  8: 640,
+  9: 1280,
+  10: 2560,
+};
+const REQUIRED_MEMBERS = {
+  1: 0,
+  2: 2,
+  3: 4,
+  4: 8,
+  5: 16,
+  6: 32,
+  7: 64,
+  8: 128,
+  9: 256,
+  10: 512,
+};
 
 // Convert to ObjectId safely
 function toObjectId(id) {
   if (!id) return null;
-  return mongoose.Types.ObjectId.isValid(id) ? new mongoose.Types.ObjectId(id) : id;
+  return mongoose.Types.ObjectId.isValid(id)
+    ? new mongoose.Types.ObjectId(id)
+    : id;
 }
 
 /**
@@ -30,27 +54,35 @@ function toObjectId(id) {
  * - Uses batching to reduce DB roundtrips.
  * - Only expands children for positions that exist in DB (to avoid exploring empty branches).
  */
-async function countSubtreeNodesAtLevel(rootPos, minLevel, maxNodes = 20000, batchSize = 200) {
+async function countSubtreeNodesAtLevel(
+  rootPos,
+  minLevel,
+  maxNodes = 20000,
+  batchSize = 200
+) {
   if (!rootPos) return 0;
   const q = [rootPos * 2, rootPos * 2 + 1];
-  let count = 0, seen = 0;
+  let count = 0,
+    seen = 0;
 
   while (q.length) {
     const batch = q.splice(0, batchSize);
     seen += batch.length;
     if (seen > maxNodes) break;
 
-    const nodes = await BinaryUser.find({ position: { $in: batch } }).select("position currentLevel").lean();
+    const nodes = await BinaryUser.find({ position: { $in: batch } })
+      .select("position currentLevel")
+      .lean();
     if (!nodes || nodes.length === 0) continue;
 
     // count nodes meeting minLevel
     for (const n of nodes) {
-      const lvl = (n.currentLevel || 1);
+      const lvl = n.currentLevel || 1;
       if (lvl >= minLevel) count++;
     }
 
     // expand only positions that exist in DB (avoid exploring void areas)
-    const foundPositions = new Set(nodes.map(n => n.position));
+    const foundPositions = new Set(nodes.map((n) => n.position));
     for (const pos of Array.from(foundPositions)) {
       q.push(pos * 2, pos * 2 + 1);
     }
@@ -80,7 +112,9 @@ async function processAncestor(ancestorPos) {
     // IMPORTANT: count nodes that have at least currentLevel (not nextLevel)
     const count = await countSubtreeNodesAtLevel(ancestorPos, currentLevel);
 
-    console.log(`Ancestor pos=${ancestorPos} Current=${currentLevel} Next=${nextLevel} Required=${requiredNodes} Got=${count}`);
+    console.log(
+      `Ancestor pos=${ancestorPos} Current=${currentLevel} Next=${nextLevel} Required=${requiredNodes} Got=${count}`
+    );
 
     if (count < requiredNodes) return; // Not enough nodes, no upgrade
 
@@ -93,7 +127,9 @@ async function processAncestor(ancestorPos) {
 
     if (!updated) {
       // some other process likely upgraded concurrently; skip
-      console.log(`Ancestor pos=${ancestorPos} upgrade skipped (concurrent update)`);
+      console.log(
+        `Ancestor pos=${ancestorPos} upgrade skipped (concurrent update)`
+      );
       return;
     }
 
@@ -102,41 +138,61 @@ async function processAncestor(ancestorPos) {
       nodeId: toObjectId(ancestor._id),
       userId: toObjectId(ancestor.userId),
       event: "auto_upgrade",
-      detail: { fromLevel: currentLevel, toLevel: nextLevel, subtreeCount: count, position: ancestorPos }
+      detail: {
+        fromLevel: currentLevel,
+        toLevel: nextLevel,
+        subtreeCount: count,
+        position: ancestorPos,
+      },
     });
 
     // Optional leftover credit:
     // leftover = (requiredNodes * amount-per-node-at-currentLevel) - amount-of-nextLevel
     // Be careful: LEVEL_AMOUNT[currentLevel] is the amount for that level per node
-    const leftover = (requiredNodes * LEVEL_AMOUNT[currentLevel]) - LEVEL_AMOUNT[nextLevel];
+    const leftover =
+      requiredNodes * LEVEL_AMOUNT[currentLevel] - LEVEL_AMOUNT[nextLevel];
     if (leftover > 0) {
-      await creditToWalletAndPlan(toObjectId(ancestor.userId), leftover, "binary_income", { fromPosition: ancestorPos, level: nextLevel });
+      await creditToWalletAndPlan(
+        toObjectId(ancestor.userId),
+        leftover,
+        "binary_income",
+        { fromPosition: ancestorPos, level: nextLevel }
+      );
     }
 
-    console.log(`Ancestor pos=${ancestorPos} upgraded ${currentLevel} -> ${nextLevel}`);
+    console.log(
+      `Ancestor pos=${ancestorPos} upgraded ${currentLevel} -> ${nextLevel}`
+    );
   } catch (err) {
     console.error("processAncestor error:", err);
   }
 }
 
 // Main worker (queue name must match where you add jobs)
-const worker = new Worker("binaryQueue", async (job) => {
-  const { nodeId, position, userId, reachedLevel } = job.data;
-  console.log(`\n🔹 New Node: pos=${position}, user=${userId}`);
-  let parentPos = Math.floor(position / 2), hop = 0;
-  const MAX_HOPS = 40; // make it larger if deep climbs needed
+const worker = new Worker(
+  "binaryQueue",
+  async (job) => {
+    const { nodeId, position, userId, reachedLevel } = job.data;
+    console.log(`\n🔹 New Node: pos=${position}, user=${userId}`);
+    let parentPos = Math.floor(position / 2),
+      hop = 0;
+    const MAX_HOPS = 40; // make it larger if deep climbs needed
 
-  while (parentPos >= 1 && hop < MAX_HOPS) {
-    await processAncestor(parentPos);
-    parentPos = Math.floor(parentPos / 2);
-    hop++;
-  }
+    while (parentPos >= 1 && hop < MAX_HOPS) {
+      await processAncestor(parentPos);
+      parentPos = Math.floor(parentPos / 2);
+      hop++;
+    }
 
-  console.log("===== JOB FINISHED =====\n");
-  return { ok: true };
-}, { connection: redis, concurrency: 1 });
+    console.log("===== JOB FINISHED =====\n");
+    return { ok: true };
+  },
+  { connection: redis, concurrency: 100 }
+);
 
-worker.on("completed", job => console.log("✔ JOB COMPLETED:", job.id));
-worker.on("failed", (job, err) => console.error("❌ JOB FAILED:", err?.message || err));
+worker.on("completed", (job) => console.log("✔ JOB COMPLETED:", job.id));
+worker.on("failed", (job, err) =>
+  console.error("❌ JOB FAILED:", err?.message || err)
+);
 
 export default worker;
