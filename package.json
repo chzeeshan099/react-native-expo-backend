@@ -6,12 +6,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/server.js",
-    "start:worker:status": "node src/workers/stakingWorker.js",
-    "start:worker:mining": "node src/workers/binaryWorker.js",
+    "start:worker": "node src/workers/worker.js",
     "dev": "nodemon src/server.js",
-    "dev:worker:status": "node src/workers/stakingWorker.js",
-    "dev:worker:mining": "node src/workers/binaryWorker.js",
-    "dev:all": "concurrently \"npm run dev\" \"npm run dev:worker:status\" \"npm run dev:worker:mining\""
+    "dev:worker": "node src/workers/worker.js"
   },
   "keywords": [],
   "author": "",

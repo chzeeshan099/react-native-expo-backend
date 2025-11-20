@@ -1,0 +1,104 @@
+// nodeCreatorWorker.js
+import pkg from "bullmq";
+const { Worker } = pkg;
+import redis from "../queues/redis.js";
+import BinaryUser from "../modules/binary/model.js";
+import BinaryMeta from "../modules/model/binaryMeta.js";
+import Counter from "../modules/model/counter.js";
+import mongoose from "mongoose";
+import  nodeCreationQueue  from "../queues/nodeCreationQueue.js";
+import  upgradeQueue  from "../queues/upgradeQueue.js";
+
+function toObjectId(id) {
+  return mongoose.Types.ObjectId.isValid(id)
+    ? new mongoose.Types.ObjectId(id)
+    : id;
+}
+
+const nodeCreatorWorker = new Worker(
+  "nodeCreationQueue",
+  async (job) => {
+    if (job.name !== "createNodes") return;
+
+    const { userId, userPlanId, nodeCount, planLevel } = job.data;
+    console.log(
+      `nodeCreatorWorker: createNodes job received for user=${userId}, count=${nodeCount}`
+    );
+
+    // 1) allocate positions atomically
+    const counterDoc = await Counter.findOneAndUpdate(
+      { name: "binaryPosition" },
+      { $inc: { seq: nodeCount } },
+      { new: true, upsert: true }
+    );
+
+    const end = counterDoc.seq;
+    const start = end - nodeCount + 1;
+    // Step 2 — Prepare bulk insert
+    const nodesBulk = [];
+    const metasBulk = [];
+    const upgradeJobs = [];
+
+    for (let pos = start; pos <= end; pos++) {
+      const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
+
+      nodesBulk.push({
+        userId: toObjectId(userId),
+        planId: toObjectId(userPlanId),
+        planLevel,
+        packageAmount: 5,
+        position: pos,
+        parentPosition: parentPos,
+        hasPaid: true,
+        currentLevel: 1,
+        levelCounts: {},
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    }
+
+     // Step 3 — Insert nodes
+    const createdNodes = await BinaryUser.insertMany(nodesBulk, {
+      ordered: true,
+    });
+
+    // Step 4 — Insert metas & prepare upgrade jobs
+    createdNodes.forEach((n) => {
+      metasBulk.push({
+        nodeId: n._id,
+        userId: toObjectId(userId),
+        event: "node_created",
+        detail: { position: n.position, planLevel },
+        createdAt: new Date(),
+      });
+      // enqueue auto-upgrade job for each node
+      upgradeJobs.push({
+        name: "binary-join",
+        data: {
+          nodeId: n._id.toString(),
+          position: n.position,
+          userId: userId.toString(),
+          reachedLevel: 1,
+        },
+      });
+    });
+
+    if (metasBulk.length) await BinaryMeta.insertMany(metasBulk);
+    if (upgradeJobs.length) await upgradeQueue.addBulk(upgradeJobs);
+
+    console.log(
+      `nodeCreatorWorker: created ${createdNodes.length} nodes and enqueued ${upgradeJobs.length} binary-join jobs.`
+    );
+    return { created: createdNodes.length };
+  },
+  { connection: redis, concurrency: 20 }
+);
+
+nodeCreatorWorker.on("completed", (job) =>
+  console.log("nodeCreatorWorker completed job:", job.id)
+);
+nodeCreatorWorker.on("failed", (job, err) =>
+  console.error("nodeCreatorWorker failed:", err)
+);
+
+export default nodeCreatorWorker;

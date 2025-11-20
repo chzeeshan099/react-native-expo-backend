@@ -170,7 +170,7 @@ async function processAncestor(ancestorPos) {
 
 // Main worker (queue name must match where you add jobs)
 const worker = new Worker(
-  "binaryQueue",
+  "upgradeQueue",
   async (job) => {
     const { nodeId, position, userId, reachedLevel } = job.data;
     console.log(`\n🔹 New Node: pos=${position}, user=${userId}`);

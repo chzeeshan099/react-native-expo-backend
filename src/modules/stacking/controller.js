@@ -12,16 +12,14 @@ import Wallet from "../wallet/model.js";
 import Counter from "../model/counter.js";
 import BinaryUser from "../binary/model.js";
 import mongoose from "mongoose";
-import binaryQueue from "../../queues/binaryQueue.js";
-import stakingQueue from "../../queues/stakingQueue.js"; 
-import BinaryMeta from "../model/binaryMeta.js";
+import  nodeCreationQueue  from "../../queues/nodeCreationQueue.js";
 
 
 const MINING_COOLDOWN_MINUTES = 1;
 export const miningTimerController = async (req, res) => {
   try {
-    console.log('start_mining_timing_api')
-     // 🕒 current time (timezone optional — e.g. Asia/Karachi)
+    console.log("start_mining_timing_api");
+    // 🕒 current time (timezone optional — e.g. Asia/Karachi)
     const now = moment().tz("Asia/Karachi");
 
     // 🕛 next midnight (12 AM)
@@ -42,35 +40,35 @@ export const miningTimerController = async (req, res) => {
       .json({ error: "internal_server_error", detail: err.message });
   }
 };
-export const miningController = async (req, res) => {     
+export const miningController = async (req, res) => {
   try {
     console.log(req.body, "req.bodyreq.body");
     const { userId, amount, miningTime, feeTxHash, walletAddress } = req.body;
     const miner = await User.findById(userId).populate("wallet");
     console.log(miner, "minerminerminer");
-    if (!miner){
+    if (!miner) {
       return res.status(400).json({
         success: false,
-        message: `miner not found.`
+        message: `miner not found.`,
       });
-    } 
+    }
     // Cooldown check
-   const now = miningTime ? new Date(miningTime) : new Date();
+    const now = miningTime ? new Date(miningTime) : new Date();
     const lastMining = miner.miningTime ? new Date(miner.miningTime) : null;
     const diffMinutes = lastMining
       ? (now - lastMining) / (1000 * 60)
       : Infinity;
 
     if (diffMinutes < MINING_COOLDOWN_MINUTES) {
-      const remaining =Math.ceil( MINING_COOLDOWN_MINUTES - diffMinutes);
+      const remaining = Math.ceil(MINING_COOLDOWN_MINUTES - diffMinutes);
       const time = formatTime(remaining);
       return res.status(400).json({
         success: false,
-        message: `Mining not allowed. Try again in  ${time}  minutes.`
+        message: `Mining not allowed. Try again in  ${time}  minutes.`,
       });
     }
 
-   // ✅ Step 1: Verify blockchain fee transaction
+    // ✅ Step 1: Verify blockchain fee transaction
     const verifyResult = await verifyPayment(feeTxHash, walletAddress);
 
     if (!verifyResult.success) {
@@ -115,7 +113,11 @@ export const miningController = async (req, res) => {
     });
     try {
       console.log("Scheduling deactivateUser job in miningQueue");
-      await miningCommissionQueue.add("mining-commission-queue", { userId , amount }, { removeOnComplete: true });
+      await miningCommissionQueue.add(
+        "mining-commission-queue",
+        { userId, amount },
+        { removeOnComplete: true }
+      );
     } catch (err) {
       console.error("Failed to schedule referralBonus job in Agenda:", err);
     }
@@ -134,7 +136,11 @@ export const miningController = async (req, res) => {
     console.error("Mining error:", err);
     return res
       .status(500)
-      .json({  success: false,  error: "internal_server_error", detail: err.message });
+      .json({
+        success: false,
+        error: "internal_server_error",
+        detail: err.message,
+      });
   }
 };
 ////////////////////////////////////////////////////////////////////////////////////////////
@@ -259,7 +265,7 @@ const LEVEL_AMOUNT = {
   7: 320,
   8: 640,
   9: 1280,
-  10: 2560
+  10: 2560,
 };
 
 /**
@@ -274,11 +280,17 @@ const LEVEL_AMOUNT = {
 export const buyStackingPlan = async (req, res) => {
   try {
     const { userId, planId } = req.body;
-    if (!userId || !planId) return res.status(400).json({ success: false, message: "userId and planId required" });
+    if (!userId || !planId)
+      return res
+        .status(400)
+        .json({ success: false, message: "userId and planId required" });
 
     const user = await User.findById(userId);
     const plan = await StackingPlan.findById(planId);
-    if (!user || !plan) return res.status(404).json({ success: false, message: "User or Plan not found" });
+    if (!user || !plan)
+      return res
+        .status(404)
+        .json({ success: false, message: "User or Plan not found" });
 
     // Create stacking plan record
     const userPlan = await UserStackingPlan.create({
@@ -291,7 +303,7 @@ export const buyStackingPlan = async (req, res) => {
       isPurchased: true,
       completed: false,
       purchasedAt: new Date(),
-      status: "active"
+      status: "active",
     });
 
     // Transaction record
@@ -302,7 +314,7 @@ export const buyStackingPlan = async (req, res) => {
       amount: plan.investment,
       level: plan.level,
       txHash: null,
-      createdAt: new Date()
+      createdAt: new Date(),
     });
 
     // Split 50/50
@@ -317,63 +329,31 @@ export const buyStackingPlan = async (req, res) => {
     // Binary node creation: each $5 => 1 node
     const unit = 5;
     const nodeCount = Math.floor(binaryPart / unit);
-    const createdNodes = [];
 
-    for (let i = 0; i < nodeCount; i++) {
-      const pos = await getNextPositionAtomic();
-      const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
-
-      const node = await BinaryUser.create({
-        userId: user._id,
-        planId: userPlan._id,
+    // 🚀 Enqueue node creation job (super fast)
+    await nodeCreationQueue.add(
+      "createNodes",
+      {
+        userId: user._id.toString(),
+        userPlanId: userPlan._id.toString(),
+        nodeCount,
         planLevel: plan.level,
-        packageAmount: unit,
-        position: pos,
-        parentPosition: parentPos,
-        hasPaid: true,
-        currentLevel: 1,   // new node starts at level 1 (important)
-        levelCounts: {}, // init map
-      });
-
-      // create meta entry for audit
-      await BinaryMeta.create({
-        nodeId: node._id,
-        userId: user._id,
-        event: "node_created",
-        detail: { position: pos, planLevel: plan.level }
-      });
-
-      createdNodes.push(node);
-
-      // enqueue job: node reached level 1 (so ancestors can recalc subtree)
-      await binaryQueue.add("binary-join", {
-        nodeId: node._id.toString(),
-        position: pos,
-        userId: user._id.toString()
-      }, { removeOnComplete: true, attempts: 3, backoff: { type: "exponential", delay: 5000 } });
-    }
+      },
+      { removeOnComplete: true, attempts: 3 }
+    );
 
     return res.status(200).json({
       success: true,
-      message: "Plan purchased and binary nodes created",
+      message: "Plan purchased. Node creation started in background.",
       userPlan,
-      totalNodes: nodeCount,
-      createdNodesCount: createdNodes.length
+      queuedNodes: nodeCount,
+      // createdNodesCount: createdNodes.length,
     });
   } catch (err) {
     console.error("buyStackingPlan error:", err);
     return res.status(500).json({ success: false, message: err.message });
   }
 };
-
-
-
-
-
-
-
-
-
 
 
 
@@ -466,4 +446,3 @@ export const buyStackingPlan = async (req, res) => {
 //     });
 //   }
 // };
-
