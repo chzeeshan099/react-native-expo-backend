@@ -269,6 +269,13 @@ export const buyStackingPlan = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: "User or Plan not found" });
+        // if plan is already purchased
+        if(plan.isPurchased) {
+      return res.status(400).json({
+        success: false,
+        message: "This plan is already purchased.",
+      });
+    }
 
     // Create stacking plan record
     const userPlan = await UserStackingPlan.create({
@@ -298,11 +305,6 @@ export const buyStackingPlan = async (req, res) => {
     // Split 50/50
     const stakingPart = plan.investment * 0.5;
     const binaryPart = plan.investment * 0.5;
-
-    let wallet = await Wallet.findOne({ user: user._id });
-    if (!wallet) wallet = await Wallet.create({ user: user._id });
-    wallet.stakingAmount = (wallet.stakingAmount || 0) + stakingPart;
-    await wallet.save();
 
     // Binary node creation: each $5 => 1 node
     const unit = 5;
