@@ -22,7 +22,6 @@ const binaryUserSchema = new mongoose.Schema(
     binaryIncome: { type: Number, default: 0 },
     hasPaid: { type: Boolean, default: true },
     position: { type: Number, unique: true, required: true },
-    currentPlanLevel: { type: Number, default: 1 },
     currentLevel: { type: Number, default: 1 }, // current active binary level for this node
     // Track which downlines helped upgrade each level
     levelTrack: {
