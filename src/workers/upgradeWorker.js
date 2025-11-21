@@ -150,16 +150,27 @@ async function processAncestor(ancestorPos) {
         position: ancestorPos,
       },
     });
+  // ------------------------------
+    // NEW UPGRADE + WALLET LOGIC
+    // ------------------------------
 
-    // Optional leftover credit:
-    // leftover = (requiredNodes * amount-per-node-at-currentLevel) - amount-of-nextLevel
-    // Be careful: LEVEL_AMOUNT[currentLevel] is the amount for that level per node
-    const leftover =
-      requiredNodes * LEVEL_AMOUNT[currentLevel] - LEVEL_AMOUNT[nextLevel];
-    if (leftover > 0) {
+   // Subtree se total earning (jitne members × unka level amount)
+    const totalIncome = requiredNodes * LEVEL_AMOUNT[currentLevel];
+
+    // Next level plan ki price
+    const upgradeCost = LEVEL_AMOUNT[nextLevel];
+
+    // Wallet me jane wali earning (agar extra ho)
+    const walletAmount = totalIncome - upgradeCost;
+
+     console.log(
+      `Income=${totalIncome} | Cost=${upgradeCost} | Wallet=${walletAmount}`
+      );
+   
+    if (walletAmount > 0) {
       await creditToWalletAndPlan(
         toObjectId(ancestor.userId),
-        leftover,
+        walletAmount,
         "binary_income",
         { fromPosition: ancestorPos, level: nextLevel }
       );
