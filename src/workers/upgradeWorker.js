@@ -119,9 +119,14 @@ async function processAncestor(ancestorPos) {
     if (count < requiredNodes) return; // Not enough nodes, no upgrade
 
     // Atomic upgrade: only set level to nextLevel if currentLevel still equals what we read
+    console.log(nextLevel,'nextLevelnextLevelnextLevel')
+    console.log(LEVEL_AMOUNT[nextLevel],'LEVEL_AMOUNT_[nextLevel]_LEVEL_AMOUNT_[nextLevel]')
     const updated = await BinaryUser.findOneAndUpdate(
       { _id: ancestor._id, currentLevel: currentLevel }, // conditional
-      { $set: { currentLevel: nextLevel } },
+      { $set: { 
+        currentLevel: nextLevel,
+        packageAmount: LEVEL_AMOUNT[nextLevel]
+       } },
       { new: true }
     );
 
