@@ -44,7 +44,7 @@ const binaryUserSchema = new mongoose.Schema(
     },
 
     // optional: track if node completed all 10 levels
-    completed: { type: Boolean, default: false },
+    completeUpgraded: { type: Boolean, default: false },
     upgradeProgress: { type: Number, default: 0 }, // counts how many child nodes have activated
     parentPosition: { type: Number, default: null },
     createdAt: { type: Date, default: Date.now },

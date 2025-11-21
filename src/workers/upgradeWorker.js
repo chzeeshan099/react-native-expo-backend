@@ -101,44 +101,72 @@ async function countSubtreeNodesAtLevel(
  */
 async function processAncestor(ancestorPos) {
   try {
+    // ===============================
+    // 1) Get ancestor node
+    // ===============================
     const ancestor = await BinaryUser.findOne({ position: ancestorPos });
     if (!ancestor) return;
 
+    // ===============================
+    // 2) FAST EXIT → Node already fully upgraded (Level 10)
+    // ===============================
+    if (ancestor.completeUpgraded === true) {
+      // Already complete – no need to check subtree again
+      return;
+    }
+
+    // ===============================
+    // 3) Prepare levels
+    // ===============================
     const currentLevel = ancestor.currentLevel || 1;
     const nextLevel = currentLevel + 1;
+
+    // If nextLevel > 10 → stop (safety check)
     if (nextLevel > 10) return;
 
+    // ===============================
+    // 4) Required nodes & subtree count
+    // ===============================
     const requiredNodes = REQUIRED_MEMBERS[nextLevel];
-    // IMPORTANT: count nodes that have at least currentLevel (not nextLevel)
+
     const count = await countSubtreeNodesAtLevel(ancestorPos, currentLevel);
 
     console.log(
       `Ancestor pos=${ancestorPos} Current=${currentLevel} Next=${nextLevel} Required=${requiredNodes} Got=${count}`
     );
 
-    if (count < requiredNodes) return; // Not enough nodes, no upgrade
+    // Not enough nodes → no upgrade
+    if (count < requiredNodes) return;
 
-    // Atomic upgrade: only set level to nextLevel if currentLevel still equals what we read
-    console.log(nextLevel,'nextLevelnextLevelnextLevel')
-    console.log(LEVEL_AMOUNT[nextLevel],'LEVEL_AMOUNT_[nextLevel]_LEVEL_AMOUNT_[nextLevel]')
+    // ===============================
+    // 5) ATOMIC UPGRADE
+    //    Only upgrade if currentLevel did NOT change
+    // ===============================
+    console.log(nextLevel, "nextLevel");
+    console.log(LEVEL_AMOUNT[nextLevel], "LEVEL_AMOUNT[nextLevel]");
+
     const updated = await BinaryUser.findOneAndUpdate(
-      { _id: ancestor._id, currentLevel: currentLevel }, // conditional
-      { $set: { 
-        currentLevel: nextLevel,
-        packageAmount: LEVEL_AMOUNT[nextLevel]
-       } },
+      { _id: ancestor._id, currentLevel: currentLevel }, // Prevent race condition
+      {
+        $set: {
+          currentLevel: nextLevel,
+          packageAmount: LEVEL_AMOUNT[nextLevel], // Update plan amount also
+        },
+      },
       { new: true }
     );
 
+    // If null → someone else upgraded concurrently
     if (!updated) {
-      // some other process likely upgraded concurrently; skip
       console.log(
         `Ancestor pos=${ancestorPos} upgrade skipped (concurrent update)`
       );
       return;
     }
 
-    // Create meta audit
+    // ===============================
+    // 6) Save Upgrade Meta Log
+    // ===============================
     await BinaryMeta.create({
       nodeId: toObjectId(ancestor._id),
       userId: toObjectId(ancestor.userId),
@@ -150,23 +178,26 @@ async function processAncestor(ancestorPos) {
         position: ancestorPos,
       },
     });
-  // ------------------------------
-    // NEW UPGRADE + WALLET LOGIC
-    // ------------------------------
 
-   // Subtree se total earning (jitne members × unka level amount)
+    // ===============================
+    // 7) NEW LOGIC:
+    //    Calculate total subtree earnings (requiredNodes × levelAmount)
+    // ===============================
     const totalIncome = requiredNodes * LEVEL_AMOUNT[currentLevel];
 
-    // Next level plan ki price
+    // Next plan ki cost
     const upgradeCost = LEVEL_AMOUNT[nextLevel];
 
-    // Wallet me jane wali earning (agar extra ho)
+    // Extra income for wallet
     const walletAmount = totalIncome - upgradeCost;
 
-     console.log(
+    console.log(
       `Income=${totalIncome} | Cost=${upgradeCost} | Wallet=${walletAmount}`
-      );
-   
+    );
+
+    // ===============================
+    // 8) Extra income goes to Wallet
+    // ===============================
     if (walletAmount > 0) {
       await creditToWalletAndPlan(
         toObjectId(ancestor.userId),
@@ -176,13 +207,25 @@ async function processAncestor(ancestorPos) {
       );
     }
 
+    // ===============================
+    // 9) If reached LEVEL 10 → mark node as fully upgraded
+    // ===============================
+    if (nextLevel === 10) {
+      await BinaryUser.findByIdAndUpdate(ancestor._id, {
+        $set: { completeUpgraded: true },
+      });
+
+      console.log(`Node at pos=${ancestorPos} permanently marked complete.`);
+    }
+
     console.log(
-      `Ancestor pos=${ancestorPos} upgraded ${currentLevel} -> ${nextLevel}`
+      `Ancestor pos=${ancestorPos} upgraded ${currentLevel} → ${nextLevel}`
     );
   } catch (err) {
     console.error("processAncestor error:", err);
   }
 }
+
 
 // Main worker (queue name must match where you add jobs)
 const worker = new Worker(
