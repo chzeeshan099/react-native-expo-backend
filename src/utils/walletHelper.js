@@ -18,9 +18,12 @@ export async function creditToWalletAndPlan(
   meta = {}
 ) {
   if (!amount || amount <= 0) return null;
+ 
 
   const uid = toObjectId(userId);
   const fromUid = meta.fromUserId ? toObjectId(meta.fromUserId) : null;
+
+  console.log(`creditToWalletAndPlan: user=${uid}, fromUid=${fromUid} amount=${amount}, type=${type}  usedInPlans=${usedInPlans}, remainingAmount=${remainingAmount}`);
 
   let remainingAmount = amount; // 🔥 amount jo abhi stack plans me adjust hogi
   let usedInPlans = 0;          // 🔥 jitni amount actually plans me gayi
@@ -54,12 +57,11 @@ export async function creditToWalletAndPlan(
     remainingAmount -= creditAmount;
     usedInPlans += creditAmount;
   }
-
   // 🔥 2) Wallet Update Logic
   const walletUpdate = {
     $inc: {
       balance: usedInPlans,      // sirf wo amount jo plans me use hui
-      binaryIncome: amount,      // total income record
+      binaryIncome: usedInPlans,      // total income record
     },
     $push: {
       transactions: {
@@ -73,7 +75,7 @@ export async function creditToWalletAndPlan(
 
   // 🔥 3) Agar kuch amount bach gai (plan me adjust nahi hui)
   if (remainingAmount > 0) {
-    walletUpdate.$inc.loss = remainingAmount; // loss me add
+    walletUpdate.$inc.lossIncome = remainingAmount; // loss me add
   }
 
   // wallet create/update
