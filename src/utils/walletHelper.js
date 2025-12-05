@@ -4,6 +4,8 @@ import Transaction from "../modules/transaction/model.js";
 import UserStackingPlan from "../modules/stacking/userStackingPlan.js";
 import mongoose from "mongoose";
 
+// DEBUG COUNTERS
+
 function toObjectId(id) {
   if (!id) return null;
   return mongoose.Types.ObjectId.isValid(id)
@@ -11,6 +13,10 @@ function toObjectId(id) {
     : id;
 }
 
+/**
+ * Credit amount to user's stacking plans (oldest-first) and wallet.
+ * - Atomic $inc used on plan.earned to handle high concurrency
+ */
 export async function creditToWalletAndPlan(
   userId,
   amount,
@@ -18,83 +24,85 @@ export async function creditToWalletAndPlan(
   meta = {}
 ) {
   if (!amount || amount <= 0) return null;
- 
+
 
   const uid = toObjectId(userId);
   const fromUid = meta.fromUserId ? toObjectId(meta.fromUserId) : null;
 
-  console.log(`creditToWalletAndPlan: user=${uid}, fromUid=${fromUid} amount=${amount}, type=${type}  usedInPlans=${usedInPlans}, remainingAmount=${remainingAmount}`);
+  let remaining = amount;
+  let usedInPlan = 0;
+  console.log(`Crediting amount ${amount} to user ${uid}, remaining ${remaining}`);
 
-  let remainingAmount = amount; // 🔥 amount jo abhi stack plans me adjust hogi
-  let usedInPlans = 0;          // 🔥 jitni amount actually plans me gayi
-
-  // 🔥 1) Plans ko oldest-first adjust karna
-  let plans = await UserStackingPlan.find({
+  // Get active plans oldest-first
+  const plans = await UserStackingPlan.find({
     userId: uid,
-    completed: false,
     isPurchased: true,
+    completed: false,
   }).sort({ purchasedAt: 1 });
 
-  for (let plan of plans) {
-    if (remainingAmount <= 0) break;
+  for (const plan of plans) {
+    if (remaining <= 0) break;
 
-    const remainingPlanNeed =
-      (plan.totalEarning || 0) - (plan.earned || 0);
+    // Atomic update: plan.earned = min(totalEarning, earned + credit)
+    const planDoc = await UserStackingPlan.findOne({ _id: plan._id });
+    const need = (planDoc.totalEarning || 0) - (planDoc.earned || 0);
+    if (need <= 0) continue;
 
-    if (remainingPlanNeed <= 0) continue;
+    const add = Math.min(remaining, need);
 
-    const creditAmount = Math.min(remainingAmount, remainingPlanNeed);
+    // Atomic $inc with $min logic
+    const updatedPlan = await UserStackingPlan.findOneAndUpdate(
+      { _id: plan._id, earned: { $lt: plan.totalEarning } },
+      { $inc: { earned: add } },
+      { new: true }
+    );
 
-    // Add to plan
-    plan.earned += creditAmount;
-    if (plan.earned >= plan.totalEarning) {
-      plan.completed = true;
-      plan.isPurchased = false;
+    console.log(
+      `Plan ${plan._id} credited ${add}, earned now: ${updatedPlan.earned}/${updatedPlan.totalEarning}`
+    );
+
+    // Mark complete if reached totalEarning
+    if (updatedPlan.earned >= updatedPlan.totalEarning) {
+      await UserStackingPlan.findByIdAndUpdate(plan._id, {
+        $set: { completed: true, isPurchased: false },
+      });
     }
 
-    await plan.save();
-
-    remainingAmount -= creditAmount;
-    usedInPlans += creditAmount;
+    remaining -= add;
+    usedInPlan += add;
   }
-  // 🔥 2) Wallet Update Logic
+
+  console.log(`Total credited to plans: ${usedInPlan}, leftover: ${remaining}`);
+
+  // Wallet update (atomic)
   const walletUpdate = {
-    $inc: {
-      balance: usedInPlans,      // sirf wo amount jo plans me use hui
-      binaryIncome: usedInPlans,      // total income record
-    },
-    $push: {
-      transactions: {
-        type,
-        amount: usedInPlans,     // wallet me add hone wali amount
-        date: new Date(),
-        meta,
-      },
-    },
+    $inc: { balance: usedInPlan, binaryIncome: usedInPlan },
+    $push: { transactions: { type, amount: usedInPlan, date: new Date(), meta } },
   };
 
-  // 🔥 3) Agar kuch amount bach gai (plan me adjust nahi hui)
-  if (remainingAmount > 0) {
-    walletUpdate.$inc.lossIncome = remainingAmount; // loss me add
-  }
+  if (remaining > 0) walletUpdate.$inc.lossIncome = remaining;
 
-  // wallet create/update
   const wallet = await Wallet.findOneAndUpdate(
     { user: uid },
     walletUpdate,
-    { upsert: true, new: true }
+    { new: true, upsert: true }
   );
 
-  // 🔥 4) Transaction Record
+  // Transaction record
   await Transaction.create({
     userId: uid,
     fromUserId: fromUid,
     type,
     level: meta.level || null,
-    amount: usedInPlans,
-    note: remainingAmount > 0 ? `Lost: ${remainingAmount}` : null,
+    amount: usedInPlan,
+    txHash: null,
+    note: remaining > 0 ? `Lost: ${remaining}` : null,
     createdAt: new Date(),
   });
 
+  console.log(`Wallet updated: balance=${wallet.balance}, binaryIncome=${wallet.binaryIncome}`);
+
   return wallet;
 }
+
+export default creditToWalletAndPlan;
