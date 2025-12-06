@@ -1,6 +1,6 @@
 import express from "express";
 import planRoutes from "./plans/router.js";
-import { getBinaryTree } from "./controller.js";
+import { getBinaryTree ,getBinaryMyIds } from "./controller.js";
 
 const router = express.Router();
 
@@ -9,5 +9,7 @@ router.use("/plans", planRoutes);
 
 // Tree API
 router.get("/tree/:userId", getBinaryTree);
+// My IDS  API
+router.post("/getBinaryMyIds", getBinaryMyIds);
 
 export default router;

@@ -42,3 +42,29 @@ export const getBinaryTree = async (req, res) => {
     return res.status(500).json({ success: false, error: err.message });
   }
 };
+
+
+/**
+ * Get user's all nodes starting from their first node (global traversal)
+ */
+export const getBinaryMyIds = async (req, res) => {
+  try {
+    console.log("getBinaryMyIds called with body:", req.body);
+    const { userId , currentLevel } = req.body;
+    if (!userId)
+      return res.status(400).json({ success: false, error: "userId is required" });
+    if (!currentLevel)
+      return res.status(400).json({ success: false, error: "planLevel is required" });
+
+     const nodes = await BinaryUser.find({userId,currentLevel}).sort({ position: 1 });
+     const totalNumberOfNodes = await BinaryUser.countDocuments({ userId });
+    if (!nodes)
+      return res.status(404).json({ success: false, error: "No binary nodes found for this user" });
+
+
+    return res.status(200).json({ success: true, nodes, totalNumberOfNodes});
+  } catch (err) {
+    console.error("getBinaryMyIds error:", err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+};
