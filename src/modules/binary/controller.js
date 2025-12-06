@@ -50,19 +50,37 @@ export const getBinaryTree = async (req, res) => {
 export const getBinaryMyIds = async (req, res) => {
   try {
     console.log("getBinaryMyIds called with body:", req.body);
-    const { userId , currentLevel } = req.body;
+    const { userId , currentLevel ,paginationCurrentPage = 1 } = req.body;
+    const page = paginationCurrentPage || 1;
+    const limit = 50;
     if (!userId)
       return res.status(400).json({ success: false, error: "userId is required" });
     if (!currentLevel)
       return res.status(400).json({ success: false, error: "planLevel is required" });
+      // Convert page/limit to numbers
+    const skip = (Number(page) - 1) * Number(limit);
+       // Total count (for pagination UI)
+    const totalNumberOfNodesAtCurrentLevel = await BinaryUser.countDocuments({ userId, currentLevel });
 
-     const nodes = await BinaryUser.find({userId,currentLevel}).sort({ position: 1 });
+      // Paginated records
+    const nodes = await BinaryUser.find({ userId, currentLevel })
+      .sort({ position: 1 })
+      .skip(skip)
+      .limit(Number(limit))
+      .lean();
      const totalNumberOfNodes = await BinaryUser.countDocuments({ userId });
     if (!nodes)
       return res.status(404).json({ success: false, error: "No binary nodes found for this user" });
 
 
-    return res.status(200).json({ success: true, nodes, totalNumberOfNodes});
+    return res.status(200).json({
+        success: true,
+        nodes, 
+        totalNumberOfNodes,
+        totalNumberOfNodesAtCurrentLevel,
+        totalPages: Math.ceil(totalNumberOfNodesAtCurrentLevel / limit),
+        currentPage: Number(page)
+      });
   } catch (err) {
     console.error("getBinaryMyIds error:", err);
     return res.status(500).json({ success: false, error: err.message });
