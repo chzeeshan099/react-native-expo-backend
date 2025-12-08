@@ -12,20 +12,15 @@ export const generatePlans = () => {
     "Director",
     "Titan",
     "Icon",
-    "Legend",
-    "Emperor",
-    "Conqueror",
-    "Chancellor",
-    "Creator",
   ];
 
-  return Array.from({ length: 15 }, (_, i) => {
+  return Array.from({ length: 10 }, (_, i) => {
     const level = i + 1;
     const basePrice = 5 * Math.pow(2, i); // 5, 10, 20, 40, 80, 160, 320...
     const teamMembers = Math.pow(2, level); // 2, 4, 8, 16, 32, 64...
     const maxIncome = basePrice * teamMembers; // Max possible income from this level
-    const upgradeAmount = basePrice * 2; // Amount needed for next upgrade
-    const netProfit = maxIncome - upgradeAmount; // same pattern as old code
+    const nextPlanPrice = basePrice * 2; // Amount needed for next upgrade
+    const netProfit = maxIncome - nextPlanPrice; // same pattern as old code
 
     return {
       level,
@@ -33,7 +28,7 @@ export const generatePlans = () => {
       price: basePrice,
       teamMembers,
       maxIncome,
-      upgradeAmount,
+      nextPlanPrice,
       netProfit,
       dailyReleaseAmount: 2, // $2 daily release for remaining members
       levelUpgradeThreshold: 2, // Number of first members needed for auto upgrade
@@ -56,14 +51,14 @@ export const reseedPlans = async () => {
 
     console.log("🎉 Binary plans seeding complete!");
     console.log("Summary of created plans:");
-    console.table(
+    console.table('this is table ',
       plans.map((p) => ({
         level: p.level,
         name: p.name,
         price: `$${p.price}`,
         teamMembers: p.teamMembers,
         maxIncome: `$${p.maxIncome}`,
-        upgradeAmount: `$${p.upgradeAmount}`,
+        nextPlanPrice: `$${p.nextPlanPrice}`,
         netProfit: `$${p.netProfit}`,
       }))
     );

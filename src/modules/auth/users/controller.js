@@ -274,7 +274,7 @@ export const getUserByID = async (req, res) => {
 
     // Get all plans for reference
     const allPlans = await Plan.find({}).select(
-      "name level price teamMembers maxIncome upgradeAmount"
+      "name level price teamMembers maxIncome nextPlanPrice"
     );
 
     // Map plan details to each user plan
@@ -291,7 +291,7 @@ export const getUserByID = async (req, res) => {
               price: planDetails.price,
               teamMembers: planDetails.teamMembers,
               maxIncome: planDetails.maxIncome,
-              upgradeAmount: planDetails.upgradeAmount,
+              nextPlanPrice: planDetails.nextPlanPrice,
             }
           : null,
       };

@@ -6,7 +6,7 @@ const planSchema = new mongoose.Schema({
   price: { type: Number, required: true }, // Base price for the level
   teamMembers: { type: Number, required: true }, // Number of team members required for this level
   maxIncome: { type: Number, required: true }, // Maximum income possible from this level
-  upgradeAmount: { type: Number, required: true }, // Amount needed to upgrade to this level
+  nextPlanPrice: { type: Number, required: true }, // Amount needed to upgrade to next level
   netProfit: { type: Number, required: true },
   dailyReleaseAmount: { type: Number, default: 2 }, // Daily release amount for remaining members
   levelUpgradeThreshold: { type: Number, required: true }, // Number of members needed for auto upgrade

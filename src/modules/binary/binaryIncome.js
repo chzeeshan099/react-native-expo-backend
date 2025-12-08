@@ -141,7 +141,7 @@ export const checkAndAutoUpgrade = async (userId, currentLevel) => {
       // await handleBuyPlan({
       //   userId,
       //   planId: plan._id,
-      //   clientAmount: plan.upgradeAmount,
+      //   clientAmount: plan.nextPlanPrice,
       //   session,
       // });
     }

@@ -68,12 +68,12 @@
 
 //     // ✅ Wallet check
 //     const wallet = await Wallet.findOne({ user: userId }).session(session);
-//     if (!wallet || (!clientAmount && wallet.balance < plan.upgradeAmount)) {
+//     if (!wallet || (!clientAmount && wallet.balance < plan.nextPlanPrice)) {
 //       throw new Error("Insufficient balance.");
 //     }
 
 //     // Calculate amount to deduct
-//     const deductAmount = clientAmount || plan.upgradeAmount;
+//     const deductAmount = clientAmount || plan.nextPlanPrice;
 //     // wallet.balance -= deductAmount;
 //     await wallet.save({ session });
 
@@ -119,7 +119,7 @@
 //       {
 //         userId,
 //         planId: plan._id,
-//         amount: plan.upgradeAmount,
+//         amount: plan.nextPlanPrice,
 //         paymentId,
 //         isActive: true,
 //         currentLevel: plan.level,
@@ -136,17 +136,17 @@
 //   // Just update existing — but don’t deactivate old plans
 //   userPlan.isActive = true;
 //   userPlan.currentLevel = plan.level;
-//   userPlan.amount = plan.upgradeAmount;
+//   userPlan.amount = plan.nextPlanPrice;
 //   await userPlan.save({ session });
 // }
 
 
 //     // ✅ Distribute income
-//     // await distributeIncome(userId, plan.upgradeAmount, session);
+//     // await distributeIncome(userId, plan.nextPlanPrice, session);
 //     if (!position || isNaN(position)) {
 //       throw new Error(`Invalid position: ${position}`);
 //     }
-//     await distributeIncome(position, plan.upgradeAmount, session);
+//     await distributeIncome(position, plan.nextPlanPrice, session);
 
 //     await session.commitTransaction();
 //     session.endSession();
@@ -172,8 +172,8 @@
 //  * Behavior (per your rule):
 //  * - find parent: Math.floor(position/2)
 //  * - check children count under parent (positions parent*2 and parent*2+1)
-//  * - if children count <= 2 (meaning these are first two payments), treat them as upgradeAmount payments:
-//  *     -> record upgradeAmount action on parent (we will store as CommissionLog type 'upgradeAmount' or update parent's level)
+//  * - if children count <= 2 (meaning these are first two payments), treat them as nextPlanPrice payments:
+//  *     -> record nextPlanPrice action on parent (we will store as CommissionLog type 'nextPlanPrice' or update parent's level)
 //  * - else child payments become profit: credit parent's wallet by `amount` and log commission
 //  *
 //  * Returns sponsor action and new wallet balance.
@@ -230,7 +230,7 @@
 //     level: parent.level,
 //     teamMembers: currentPlan.teamMembers,
 //     netProfit: currentPlan.netProfit,
-//     upgrade: currentPlan.upgradeAmount,
+//     upgrade: currentPlan.nextPlanPrice,
 //   });
 //   if (!currentPlan) {
 //     console.log(`⚠️ No plan found for level ${parent.level}`);
@@ -249,7 +249,7 @@
 
 //   // 🧠 Run income logic ONLY if level is full
 //   if (totalUsersInThisLevel < currentPlan.teamMembers) {
-//     console.log(`⏳ SKIP: Level ${parent.level} incomplete, so no upgradeAmount.`, {
+//     console.log(`⏳ SKIP: Level ${parent.level} incomplete, so no nextPlanPrice.`, {
 //       totalUsersInThisLevel,
 //       required: currentPlan.teamMembers,
 //     });
@@ -272,13 +272,13 @@
 //     const nextLevel = parent.level + 1;
 //     const nextPlan = await Plan.findOne({ level: nextLevel }).session(session);
 //     console.log(
-//       `🔼 Upgrading to Level ${nextLevel}, Upgrade Price: $${nextPlan.upgradeAmount}`
+//       `🔼 Upgrading to Level ${nextLevel}, Upgrade Price: $${nextPlan.nextPlanPrice}`
 //     );
 //     // After upgrading parent to next level
 //     if (nextPlan) {
 //       parent.level = nextLevel;
-//       parent.packageAmount = nextPlan.upgradeAmount;
-//       parent.hasUpgradedForLevel = nextLevel; // flag to prevent re-upgradeAmount
+//       parent.packageAmount = nextPlan.nextPlanPrice;
+//       parent.hasUpgradedForLevel = nextLevel; // flag to prevent re-nextPlanPrice
 //       await parent.save({ session });
 
 //       // update user's currentBinaryPlan in UserModel
