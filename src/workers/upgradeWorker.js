@@ -8,6 +8,7 @@ import connectDB from "../config/db.js";
 import dotenv from "dotenv";
 import BinaryMeta from "../modules/model/binaryMeta.js";
 import mongoose from "mongoose";
+import {binaryPlanNames} from "../config/BinaryPlansName.js";
 
 dotenv.config();
 await connectDB();
@@ -151,6 +152,7 @@ async function processAncestor(ancestorPos) {
         $set: {
           currentLevel: nextLevel,
           packageAmount: LEVEL_AMOUNT[nextLevel], // Update plan amount also
+          planName: binaryPlanNames[nextLevel - 1],
         },
       },
       { new: true }

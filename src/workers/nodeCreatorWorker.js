@@ -8,6 +8,7 @@ import Counter from "../modules/model/counter.js";
 import mongoose from "mongoose";
 import  nodeCreationQueue  from "../queues/nodeCreationQueue.js";
 import  upgradeQueue  from "../queues/upgradeQueue.js";
+import { binaryPlanNames } from "../config/BinaryPlansName.js";
 
 function toObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id)
@@ -51,6 +52,7 @@ const nodeCreatorWorker = new Worker(
         parentPosition: parentPos,
         hasPaid: true,
         currentLevel: 1,
+        planName: binaryPlanNames[0],
         levelCounts: {},
         createdAt: new Date(),
         updatedAt: new Date(),

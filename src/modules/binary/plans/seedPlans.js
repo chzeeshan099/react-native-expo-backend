@@ -1,18 +1,7 @@
+import { binaryPlanNames } from "../../../config/BinaryPlansName.js";
 import Plan from "./Plan_model.js";
 
 export const generatePlans = () => {
-  const planNames = [
-    "Beginner",
-    "Influencer",
-    "Achiever",
-    "Ambassador",
-    "Pioneer",
-    "Mentor",
-    "Champion",
-    "Director",
-    "Titan",
-    "Icon",
-  ];
 
   return Array.from({ length: 10 }, (_, i) => {
     const level = i + 1;
@@ -24,7 +13,7 @@ export const generatePlans = () => {
 
     return {
       level,
-      name: planNames[i],
+      name: binaryPlanNames[i],
       price: basePrice,
       teamMembers,
       maxIncome,
