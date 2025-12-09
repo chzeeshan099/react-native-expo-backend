@@ -13,12 +13,13 @@ async function buildTree(binaryUser, depth = 10) {
   // Find children by parentPosition
   const children = await BinaryUser.find({ parentPosition: binaryUser.position }).sort({ position: 1 }).lean();
 
-  const childTrees = await Promise.all(children.map(child => buildTree(child, depth - 1)));
+  const childTrees = await Promise.all(children?.map(child => buildTree(child, depth - 1)));
 
   return {
-    nodeId: binaryUser._id.toString(),
-    userId: binaryUser.userId?.toString(),
-    position: binaryUser.position,
+    nodeId: binaryUser?._id.toString(),
+    base36NodeId: binaryUser?.base36NodeId.toString(),
+    userId: binaryUser?.userId?.toString(),
+    position: binaryUser?.position,
     children: childTrees.filter(Boolean),
   };
 }

@@ -42,11 +42,17 @@ const nodeCreatorWorker = new Worker(
 
     for (let pos = start; pos <= end; pos++) {
       const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
+      // Generate unique base36 nodeId (max 10 chars)
+      function generateNodeId(position) {
+        let id = position.toString(36).toUpperCase(); // base36 convert
+        return id.slice(0, 10); // ensure max length 10
+       }
 
       nodesBulk.push({
         userId: toObjectId(userId),
         planId: toObjectId(userPlanId),
         planLevel,
+        base36NodeId: generateNodeId(pos),     // ✅ <-- NEW UNIQUE BASE36 ID
         packageAmount: 5,
         position: pos,
         parentPosition: parentPos,

@@ -17,6 +17,7 @@ const binaryUserSchema = new mongoose.Schema(
       ref: "UserStackingPlan",
       default: null,
     },
+    base36NodeId:{ type: String, unique: true, required: true,index: true }, // NEW UNIQUE BASE36 ID
     planLevel: { type: Number, default: 1 }, // which plan level user purchased
     packageAmount: { type: Number, default: 5 }, // usually 5
     binaryIncome: { type: Number, default: 0 },
