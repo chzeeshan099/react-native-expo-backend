@@ -1,6 +1,7 @@
 const Messages = {
     USER_ALREADY_EXIST_MESSAGE: "Oh dear! It seems like this user email or username already exists. Please try a different one.",
     USER_NOT_EXIST_MESSAGE: "Oh User not Found.",
+    NODE_NOT_EXIST_MESSAGE: "Oh Node not Found.",
     Error_VERIFICATION_EMAIL_MESSAGE: "Error sending verification email.",
     EMAIL_ALREADY_VERIFIED_MESSAGE: "Email already verified.",
     USER_REGISTERED_MESSAGE: "User registered. Please verify your email.",

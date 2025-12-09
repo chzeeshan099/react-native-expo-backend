@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import BinaryUser from "./model.js";
+import User from "../auth/users/model.js";
+import Messages from "../../config/messages.js";
 
 /**
  * Recursive global tree builder
@@ -84,5 +86,72 @@ export const getBinaryMyIds = async (req, res) => {
   } catch (err) {
     console.error("getBinaryMyIds error:", err);
     return res.status(500).json({ success: false, error: err.message });
+  }
+};
+//////////////////////////////////////////////////////////////
+export const getUserByIDAndPosition = async (req, res) => {
+  try {
+  const { walletAddress, nodeID  } = req.body;
+    if (!walletAddress) {
+      return res
+        .status(404)
+        .json({ error: Messages?.REQUIRED_MESSAGE("walletAddress") });
+    }
+    if (!nodeID) {
+      return res
+        .status(404)
+        .json({ error: Messages?.REQUIRED_MESSAGE("nodeID") });
+    }
+    const nodeData = await BinaryUser.findById(nodeID);
+    if (!nodeData) {
+      return res.status(404)
+        .json({ error: Messages?.NODE_NOT_EXIST_MESSAGE });
+    }
+    const user = await User.findOne({ walletAddress });
+    if (!user) {
+      return res.status(404).json({ error: Messages?.USER_NOT_EXIST_MESSAGE });
+    }
+
+  const rootUser = await User.findOne({ walletAddress });
+    if (!rootUser) {
+      return res.status(404).json({
+        success: false,
+        message: Messages?.USER_NOT_EXIST_MESSAGE,
+      });
+    }
+
+    let currentLevelUsers = [rootUser._id];
+    let communityCount = 0;
+    // let directTeamCount = 0;
+
+    for (let i = 1; i <= 15; i++) {
+      const users = await User.find({ referredBy: { $in: currentLevelUsers } });
+
+      // if (i === 1) {
+      //   directTeamCount = users.length;
+      // }
+
+      communityCount += users.length;
+
+      currentLevelUsers = users.map((u) => u._id);
+      if (currentLevelUsers.length === 0) break;
+    }
+
+    //////////////////////////////////////////////////////////////////
+    const data = {
+      communitySize:communityCount,
+      createdAt: user?.createdAt,
+      referredBy:user?.referredBy,
+      planName:nodeData?.planName,
+      nodeID:nodeData?._id,
+    }
+    console.log(data,'datadata123454322345432');
+    return res.json({
+      success:true,
+      data: data
+     });
+  } catch (err) {
+    console.error("❌ getUserByID error:", err);
+    return res.status(500).json({ error: "server_error" });
   }
 };
