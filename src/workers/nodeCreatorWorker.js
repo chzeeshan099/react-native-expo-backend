@@ -45,6 +45,8 @@ const nodeCreatorWorker = new Worker(
       // Generate unique base36 nodeId (max 10 chars)
       function generateNodeId(position) {
         let id = position.toString(36).toUpperCase(); // base36 convert
+         // Replace confusing letter O with X
+         id = id.replace(/O/g, "X");
         return id.slice(0, 10); // ensure max length 10
        }
 
