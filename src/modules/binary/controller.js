@@ -145,6 +145,7 @@ export const getUserByIDAndPosition = async (req, res) => {
       referredBy:user?.referredBy,
       planName:nodeData?.planName,
       nodeID:nodeData?._id,
+      base36NodeId:nodeData?.base36NodeId,
     }
     console.log(data,'datadata123454322345432');
     return res.json({
