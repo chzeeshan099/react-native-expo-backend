@@ -29,15 +29,56 @@ async function buildTree(binaryUser, depth = 10) {
  */
 export const getBinaryTree = async (req, res) => {
   try {
-    const { userId } = req.params;
-    if (!userId)
-      return res.status(400).json({ success: false, error: "userId is required" });
+    const { userId, base36NodeId } = req.body;
+    console.log("userIduserIduserId", userId);
+    console.log("base36NodeIdbase36NodeIdbase36NodeId", base36NodeId);
+    console.log("getBinaryTree called with:", req.body);
 
-    const firstNode = await BinaryUser.findOne({ userId }).sort({ position: 1 });
-    if (!firstNode)
-      return res.status(404).json({ success: false, error: "No binary nodes found for this user" });
+  // ---------------------------
+    // 🔥 VALIDATION SECTION
+    // ---------------------------
+    if (!userId && !base36NodeId) {
+      return res.status(400).json({
+        success: false,
+        error: "Either userId or base36NodeId is required.",
+      });
+    }
 
-    const tree = await buildTree(firstNode, 10);
+    // ❗ Optional rule: Do NOT allow both parameters at the same time  
+    if (userId && base36NodeId) {
+      return res.status(400).json({
+        success: false,
+        error: "Provide only one: userId OR base36NodeId, not both.",
+      });
+    }
+    // ---------------------------
+
+    let rootNode = null;
+
+    // CASE 1: Search by base36NodeId
+    if (base36NodeId) {
+      rootNode = await BinaryUser.findOne({ base36NodeId });
+      if (!rootNode) {
+        return res.status(404).json({
+          success: false,
+          error: "No node found with this base36NodeId",
+        });
+      }
+    }
+
+    // CASE 2: Search by userId (pick first node)
+    else if (userId) {
+      rootNode = await BinaryUser.findOne({ userId }).sort({ position: 1 });
+      if (!rootNode) {
+        return res.status(404).json({
+          success: false,
+          error: "No binary nodes found for this user",
+        });
+      }
+    }
+
+    // Build 10 level tree from found root node
+    const tree = await buildTree(rootNode, 10);
 
     return res.status(200).json({ success: true, tree });
   } catch (err) {
@@ -45,6 +86,7 @@ export const getBinaryTree = async (req, res) => {
     return res.status(500).json({ success: false, error: err.message });
   }
 };
+
 
 
 /**

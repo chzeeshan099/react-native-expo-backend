@@ -8,7 +8,7 @@ const router = express.Router();
 router.use("/plans", planRoutes);
 
 // Tree API
-router.get("/tree/:userId", getBinaryTree);
+router.post("/tree", getBinaryTree);
 // My IDS  API
 router.post("/getBinaryMyIds", getBinaryMyIds);
 router.post("/getUserByIDAndPosition", getUserByIDAndPosition);
