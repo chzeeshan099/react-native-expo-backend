@@ -8,13 +8,24 @@ import Counter from "../modules/model/counter.js";
 import mongoose from "mongoose";
 import  nodeCreationQueue  from "../queues/nodeCreationQueue.js";
 import  upgradeQueue  from "../queues/upgradeQueue.js";
-import { binaryPlanNames } from "../config/BinaryPlansName.js";
+import { binaryPlanNames , BINARY_REQUIRED_MEMBERS , BINARY_LEVEL_AMOUNT } from "../config/BinaryPlansName.js";
 
 function toObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id)
     ? new mongoose.Types.ObjectId(id)
     : id;
 }
+// count every node how much  earn maximum income 
+export function calculateMaxIncome() {
+  let total = 0;
+  for (let lvl = 1; lvl <= 10; lvl++) {
+    const required = BINARY_REQUIRED_MEMBERS[lvl] || 0;
+    const amount = BINARY_LEVEL_AMOUNT[lvl] || 0;
+    total += required * amount;
+  }
+  return total;
+}
+
 
 const nodeCreatorWorker = new Worker(
   "nodeCreationQueue",
@@ -25,6 +36,7 @@ const nodeCreatorWorker = new Worker(
     console.log(
       `nodeCreatorWorker: createNodes job received for user=${userId}, count=${nodeCount}`
     );
+   
 
     // 1) allocate positions atomically
     const counterDoc = await Counter.findOneAndUpdate(
@@ -44,9 +56,9 @@ const nodeCreatorWorker = new Worker(
       const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
       // Generate unique base36 nodeId (max 10 chars)
       function generateNodeId(position) {
-        let id = position.toString(36).toUpperCase(); // base36 convert
+        let id = Number(position).toString(36).toUpperCase(); // base36 convert
          // Replace confusing letter O with X
-         id = id.replace(/O/g, "X");
+        //  id = id.replace(/O/g, "X");
         return id.slice(0, 10); // ensure max length 10
        }
 
@@ -61,6 +73,8 @@ const nodeCreatorWorker = new Worker(
         hasPaid: true,
         currentLevel: 1,
         planName: binaryPlanNames[0],
+        maxIncome: calculateMaxIncome(),
+        earnedIncome: 0,
         levelCounts: {},
         createdAt: new Date(),
         updatedAt: new Date(),

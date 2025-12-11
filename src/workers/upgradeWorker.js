@@ -8,7 +8,7 @@ import connectDB from "../config/db.js";
 import dotenv from "dotenv";
 import BinaryMeta from "../modules/model/binaryMeta.js";
 import mongoose from "mongoose";
-import {binaryPlanNames} from "../config/BinaryPlansName.js";
+import {binaryPlanNames , BINARY_REQUIRED_MEMBERS, BINARY_LEVEL_AMOUNT} from "../config/BinaryPlansName.js";
 
 dotenv.config();
 await connectDB();
@@ -96,7 +96,7 @@ async function countSubtreeNodesAtLevel(
  * processAncestor:
  * - Checks ancestor currentLevel = k
  * - Counts subtree nodes with currentLevel >= k
- * - If count >= REQUIRED_MEMBERS[k+1] => attempts atomic upgrade to k+1
+ * - If count >= BINARY_REQUIRED_MEMBERS[k+1] => attempts atomic upgrade to k+1
  *
  * NOTE: This function DOES NOT recursively call parent — worker will climb parent chain.
  */
@@ -128,7 +128,7 @@ async function processAncestor(ancestorPos) {
     // ===============================
     // 4) Required nodes & subtree count
     // ===============================
-    const requiredNodes = REQUIRED_MEMBERS[nextLevel];
+    const requiredNodes = BINARY_REQUIRED_MEMBERS[nextLevel];
 
     const count = await countSubtreeNodesAtLevel(ancestorPos, currentLevel);
 
@@ -144,14 +144,14 @@ async function processAncestor(ancestorPos) {
     //    Only upgrade if currentLevel did NOT change
     // ===============================
     console.log(nextLevel, "nextLevel");
-    console.log(LEVEL_AMOUNT[nextLevel], "LEVEL_AMOUNT[nextLevel]");
+    console.log(BINARY_LEVEL_AMOUNT[nextLevel], "BINARY_LEVEL_AMOUNT[nextLevel]");
 
     const updated = await BinaryUser.findOneAndUpdate(
       { _id: ancestor._id, currentLevel: currentLevel }, // Prevent race condition
       {
         $set: {
           currentLevel: nextLevel,
-          packageAmount: LEVEL_AMOUNT[nextLevel], // Update plan amount also
+          packageAmount: BINARY_LEVEL_AMOUNT[nextLevel], // Update plan amount also
           planName: binaryPlanNames[nextLevel - 1],
         },
       },
@@ -185,10 +185,10 @@ async function processAncestor(ancestorPos) {
     // 7) NEW LOGIC:
     //    Calculate total subtree earnings (requiredNodes × levelAmount)
     // ===============================
-    const totalIncome = requiredNodes * LEVEL_AMOUNT[currentLevel];
+    const totalIncome = requiredNodes * BINARY_LEVEL_AMOUNT[currentLevel];
 
     // Next plan ki cost
-    const upgradeCost = LEVEL_AMOUNT[nextLevel];
+    const upgradeCost = BINARY_LEVEL_AMOUNT[nextLevel];
 
     // Extra income for wallet
     const walletAmount = totalIncome - upgradeCost;
@@ -196,6 +196,11 @@ async function processAncestor(ancestorPos) {
     console.log(
       `Income=${totalIncome} | Cost=${upgradeCost} | Wallet=${walletAmount}`
     );
+     // ⭐⭐ ADD THIS (Node earning tracking) ⭐⭐
+    await BinaryUser.findByIdAndUpdate(ancestor._id, {
+      $inc: { earnedIncome: totalIncome },  // <-- NODE EARNING TRACK
+    });
+
 
     // ===============================
     // 8) Extra income goes to Wallet
@@ -235,6 +240,8 @@ const worker = new Worker(
   async (job) => {
     const { nodeId, position, userId, reachedLevel } = job.data;
     console.log(`\n🔹 New Node: pos=${position}, user=${userId}`);
+    // const totalIncomeEarnEachNode = requiredNodes * BINARY_LEVEL_AMOUNT[currentLevel];
+
     let parentPos = Math.floor(position / 2),
       hop = 0;
     const MAX_HOPS = 40; // make it larger if deep climbs needed
