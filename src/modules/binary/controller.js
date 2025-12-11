@@ -7,7 +7,7 @@ import Messages from "../../config/messages.js";
  * Recursive global tree builder
  * -> Picks all children regardless of userId
  */
-async function buildTree(binaryUser, depth = 10) {
+async function buildTree(binaryUser, depth = 5) {
   if (!binaryUser || depth === 0) return null;
 
   // Find children by parentPosition
@@ -77,8 +77,8 @@ export const getBinaryTree = async (req, res) => {
       }
     }
 
-    // Build 10 level tree from found root node
-    const tree = await buildTree(rootNode, 10);
+    // Build 5 level tree from found root node
+    const tree = await buildTree(rootNode, 5);
 
     return res.status(200).json({ success: true, tree });
   } catch (err) {
