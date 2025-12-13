@@ -27,6 +27,7 @@ const binaryUserSchema = new mongoose.Schema(
     planName: { type: String, default: "Beginner" }, // name of the plan at current level
     maxIncome: { type: Number, default: 0 },  
     earnedIncome: { type: Number, default: 0 },
+    belowTotalNodes: { type: Number, default: 0 },
 
     // Track which downlines helped upgrade each level
     levelTrack: {

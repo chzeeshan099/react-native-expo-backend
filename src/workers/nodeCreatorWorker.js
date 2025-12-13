@@ -25,6 +25,28 @@ export function calculateMaxIncome() {
   }
   return total;
 }
+// -------------------------------------------
+// NEW OPTIMIZED FUNCTION — Bulk update ancestors
+// -------------------------------------------
+async function updateAncestorsBelowCount(position) {
+  let parentPos = Math.floor(position / 2);
+  const bulkOps = [];
+
+  while (parentPos >= 1) {
+    bulkOps.push({
+      updateOne: {
+        filter: { position: parentPos },
+        update: { $inc: { belowTotalNodes: 1 } }
+      }
+    });
+    parentPos = Math.floor(parentPos / 2);
+  }
+
+  if (bulkOps.length > 0) {
+    await BinaryUser.bulkWrite(bulkOps);
+  }
+}
+
 
 
 const nodeCreatorWorker = new Worker(
@@ -56,7 +78,7 @@ const nodeCreatorWorker = new Worker(
       const parentPos = pos > 1 ? Math.floor(pos / 2) : null;
       // Generate unique base36 nodeId (max 10 chars)
       function generateNodeId(position) {
-        let id = Number(position).toString(36).toUpperCase(); // base36 convert
+        let id =position.toString(36).toUpperCase(); // base36 convert
          // Replace confusing letter O with X
         //  id = id.replace(/O/g, "X");
         return id.slice(0, 10); // ensure max length 10
@@ -75,6 +97,7 @@ const nodeCreatorWorker = new Worker(
         planName: binaryPlanNames[0],
         maxIncome: calculateMaxIncome(),
         earnedIncome: 0,
+        belowTotalNodes: 0,        
         levelCounts: {},
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -86,8 +109,9 @@ const nodeCreatorWorker = new Worker(
       ordered: true,
     });
 
-    // Step 4 — Insert metas & prepare upgrade jobs
-    createdNodes.forEach((n) => {
+    // 4) For each node → update ancestors & prepare meta logs and upgrade jobs
+    for (const n of createdNodes) {
+      // META LOG
       metasBulk.push({
         nodeId: n._id,
         userId: toObjectId(userId),
@@ -95,7 +119,8 @@ const nodeCreatorWorker = new Worker(
         detail: { position: n.position, planLevel },
         createdAt: new Date(),
       });
-      // enqueue auto-upgrade job for each node
+
+      // UPGRADE JOB GENERATION
       upgradeJobs.push({
         name: "binary-join",
         data: {
@@ -105,8 +130,10 @@ const nodeCreatorWorker = new Worker(
           reachedLevel: 1,
         },
       });
-    });
 
+      // 🔥 Update parent → grandparent → ... → root
+      await updateAncestorsBelowCount(n.position);
+    }
     if (metasBulk.length) await BinaryMeta.insertMany(metasBulk);
     if (upgradeJobs.length) await upgradeQueue.addBulk(upgradeJobs);
 
